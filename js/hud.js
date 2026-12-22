@@ -237,47 +237,4 @@
     brg(nct.x, nct.z, nct.name.toUpperCase(), H - 60); brg(nap.x, nap.z + 1700, 'RWY  ' + nap.name.toUpperCase(), H - 42);
     x.shadowBlur = 0;
   };
-
-  // cockpit instrument panel: two multi-function displays drawn into a texture
-  G.drawPanel = function (g) {
-    const c = G.panelCanvas, x = c.getContext('2d'), f = g.flight, e = f.euler();
-    x.fillStyle = '#16191c'; x.fillRect(0, 0, 512, 256);
-    const bezel = (bx) => { x.fillStyle = '#2a2f35'; x.fillRect(bx - 6, 10, 236, 236); x.fillStyle = '#02060a'; x.fillRect(bx, 16, 224, 224); };
-    bezel(16); bezel(272);
-    // left display: attitude
-    x.save(); x.beginPath(); x.rect(16, 16, 224, 224); x.clip();
-    x.translate(128, 128); x.rotate(e.z); x.translate(0, e.x * 210);
-    x.fillStyle = '#2470c8'; x.fillRect(-500, -700, 1000, 700); x.fillStyle = '#6e4a25'; x.fillRect(-500, 0, 1000, 700);
-    x.strokeStyle = '#ffffff'; x.lineWidth = 2; x.beginPath(); x.moveTo(-500, 0); x.lineTo(500, 0); x.stroke();
-    x.fillStyle = '#ffffff'; x.font = '13px monospace'; x.textAlign = 'center';
-    for (let p = -80; p <= 80; p += 10) { if (!p) continue; const yy = -p / 57.3 * 210; x.beginPath(); x.moveTo(-34, yy); x.lineTo(34, yy); x.stroke(); x.fillText(String(Math.abs(p)), 50, yy + 4); }
-    x.restore();
-    x.strokeStyle = '#ffd23a'; x.lineWidth = 4; x.beginPath(); x.moveTo(68, 128); x.lineTo(108, 128); x.lineTo(128, 142); x.lineTo(148, 128); x.lineTo(188, 128); x.stroke();
-    x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(18, 108, 52, 40); x.fillRect(186, 108, 52, 40);
-    x.fillStyle = '#7dffa0'; x.font = 'bold 17px monospace'; x.textAlign = 'center';
-    x.fillText(String(Math.round(f.ias * G.KTS)), 44, 134); x.fillText(String(Math.round(f.pos.y * G.FT)), 212, 134);
-    // right display: flight and engine data
-    x.textAlign = 'left'; x.font = 'bold 17px monospace';
-    const row = (k, v, y, col) => { x.fillStyle = '#5f8fa8'; x.fillText(k, 284, y); x.fillStyle = col || '#7dffa0'; x.fillText(v, 364, y); };
-    row('HDG', String(Math.round(((-e.y * 57.3) % 360 + 360) % 360)).padStart(3, '0') + '°', 40);
-    row('MACH', f.mach.toFixed(2), 61);
-    row('G', f.nz.toFixed(1), 82, f.nz > 7 ? '#ffb13a' : '#7dffa0');
-    row('AOA', (f.alpha * 57.3).toFixed(0) + '°', 103, f.stalled ? '#ff5040' : '#7dffa0');
-    row('VS', String(Math.round(f.vel.y * 196.85 / 10) * 10), 124);
-    const bar = (k, v, y, col) => { x.fillStyle = '#5f8fa8'; x.fillText(k, 284, y); x.strokeStyle = '#3f6070'; x.lineWidth = 1; x.strokeRect(344, y - 13, 140, 14); x.fillStyle = col; x.fillRect(346, y - 11, 136 * G.clamp(v, 0, 1), 10); };
-    bar('RPM', f.rpm, 147, '#7dffa0'); bar('THR', f.throttle, 168, f.ab > 0.3 ? '#ffb13a' : '#7dffa0');
-    // systems: gear lights, flaps, brakes
-    x.fillStyle = '#5f8fa8'; x.fillText('GEAR', 284, 191);
-    [[352, -0.06], [376, 0.05], [400, 0]].forEach((q) => {
-      const locked = f.gear >= 0.999, up = f.gear <= 0.001;
-      x.strokeStyle = '#3f6070'; x.strokeRect(q[0] - 8, 177, 16, 16);
-      if (!up) { x.fillStyle = locked ? '#7dffa0' : f.gearOver ? '#ff5040' : '#ffb13a'; x.fillRect(q[0] - 6, 179, 12, 12 * G.smoothstep(0.14 + q[1], 0.9 + q[1], f.gear)); }
-    });
-    x.fillStyle = f.gear >= 0.999 ? '#7dffa0' : f.gear <= 0.001 ? '#5f8fa8' : '#ffb13a'; x.fillText(f.gear >= 0.999 ? 'DN' : f.gear <= 0.001 ? 'UP' : '···', 422, 191);
-    bar('FLAP', f.flaps, 212, f.flapOver ? '#ff5040' : '#7dffa0');
-    const w = g.currentWeapon(), hot = f.brakeTemp > 520;
-    x.fillStyle = f.brake > 0.05 || hot ? (hot ? '#ff5040' : '#ffb13a') : '#ffd23a';
-    x.fillText(f.brake > 0.05 || hot ? (f.onGround ? 'WHL BRK ' + Math.round(f.brakeTemp / 10) * 10 + '°C' : 'SPEED BRAKE ' + Math.round(f.brake * 100) + '%') : (w ? w.def.short + ' x' + w.count : 'NO STORES'), 284, 234);
-    G.panelTexture().needsUpdate = true;
-  };
 })();
