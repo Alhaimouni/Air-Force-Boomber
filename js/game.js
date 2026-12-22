@@ -19,24 +19,24 @@
   // graphics settings (saved separately from the game save)
   const GFX_KEY = 'airboomber.gfx';
   const PRESETS = {
-    low: { scale: 0.6, shadows: false, view: 28, fx: 0.4, sea: false },
-    medium: { scale: 0.8, shadows: true, view: 36, fx: 0.7, sea: true },
-    high: { scale: 1, shadows: true, view: 46, fx: 1, sea: true },
-    ultra: { scale: 1.5, shadows: true, view: 70, fx: 1.6, sea: true }
+    low: { scale: 0.6, shadows: false, view: 28, fx: 0.4, sea: false, post: false },
+    medium: { scale: 0.8, shadows: true, view: 36, fx: 0.7, sea: true, post: true },
+    high: { scale: 1, shadows: true, view: 46, fx: 1, sea: true, post: true },
+    ultra: { scale: 1.5, shadows: true, view: 70, fx: 1.6, sea: true, post: true }
   };
   // Auto quality: a ladder of settings from full detail down to the lightest. The game starts on the rung that suits the
   // device, then watches the frame rate and moves down a rung when it cannot hold the target, or back up when it has room.
   const LADDER = [
-    { scale: 1, shadows: true, view: 46, fx: 1, sea: true },
-    { scale: 0.85, shadows: true, view: 46, fx: 1, sea: true },
-    { scale: 0.75, shadows: true, view: 40, fx: 0.7, sea: true },
-    { scale: 0.67, shadows: false, view: 36, fx: 0.7, sea: true },
-    { scale: 0.58, shadows: false, view: 30, fx: 0.4, sea: false },
-    { scale: 0.5, shadows: false, view: 26, fx: 0.4, sea: false }
+    { scale: 1, shadows: true, view: 46, fx: 1, sea: true, post: true },
+    { scale: 0.85, shadows: true, view: 46, fx: 1, sea: true, post: true },
+    { scale: 0.75, shadows: true, view: 40, fx: 0.7, sea: true, post: true },
+    { scale: 0.67, shadows: false, view: 36, fx: 0.7, sea: true, post: true },
+    { scale: 0.58, shadows: false, view: 30, fx: 0.4, sea: false, post: false },
+    { scale: 0.5, shadows: false, view: 26, fx: 0.4, sea: false, post: false }
   ];
   const nav = window.navigator || {}, isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent || '') || ((nav.maxTouchPoints || 0) > 1 && Math.min(window.screen.width, window.screen.height) < 900);
   const gfx = Object.assign({ preset: 'auto', aa: true, fpsCap: 0, showFps: false, power: 'high-performance', autoLvl: -1, v: 2 }, PRESETS.high);
-  try { const s = JSON.parse(localStorage.getItem(GFX_KEY)); if (s) { Object.assign(gfx, s); if (s.v !== 2) { gfx.preset = 'auto'; gfx.autoLvl = -1; gfx.v = 2; } } } catch (e) { /* defaults */ }
+  try { const s = JSON.parse(localStorage.getItem(GFX_KEY)); if (s) { if (s.post === undefined && PRESETS[s.preset]) s.post = PRESETS[s.preset].post; Object.assign(gfx, s); if (s.v !== 2) { gfx.preset = 'auto'; gfx.autoLvl = -1; gfx.v = 2; } } } catch (e) { /* defaults */ }
   const saveGfx = () => { try { localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); } catch (e) { /* ignore */ } };
   const isAuto = () => gfx.preset === 'auto';
   const useAA = () => (isAuto() ? !(isMobile && (window.devicePixelRatio || 1) >= 2) : gfx.aa); // on a dense phone screen MSAA costs a lot and shows little
@@ -47,7 +47,8 @@
   // device pixels per CSS pixel: Auto never renders above 2x (a 3x phone screen is nine times the work of 1x for no visible gain)
   const pxRatio = () => (isAuto() ? Math.max(0.5, Math.min(window.devicePixelRatio || 1, 2) * eff().scale) : clamp((window.devicePixelRatio || 1) * gfx.scale, 0.4, 3));
   renderer.setPixelRatio(pxRatio());
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.88;
+  renderer.info.autoReset = false; // a frame is several passes: count them together
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   g.renderer = renderer; g.hctx = hudC.getContext('2d');
   const scene = new T.Scene(); scene.fog = new T.FogExp2(0xa9c3dc, 0.000042);
@@ -93,10 +94,17 @@
     const moon = new T.Mesh(new T.SphereGeometry(G.MOON.r, 96, 64), new T.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0, fog: false }));
     moon.position.copy(G.MOON.pos); moon.frustumCulled = false; scene.add(moon); scene.environment = null;
   })();
-  const envScene = new T.Scene(); envScene.add(G.makeSky());
+  const envScene = new T.Scene(); envScene.add(G.makeSky(1.25));
   const pm = new T.PMREMGenerator(renderer); const env = pm.fromScene(envScene, 0, 1, 5000).texture;
   scene.environment = env;
-  scene.add(new T.HemisphereLight(0xcfe2ff, 0x5a5644, 0.4));
+  // what the glass towers see: the same sky over streets and a ring of other buildings, so their facades have something to mirror
+  const cityEnv = (function () {
+    const es = new T.Scene(), r = G.rng(41), bx = new T.BoxGeometry(1, 1, 1); es.add(G.makeSky(1.25));
+    const gd = new T.Mesh(new T.CircleGeometry(900, 48), new T.MeshBasicMaterial({ color: 0x77787a, side: T.DoubleSide })); gd.rotation.x = -Math.PI / 2; gd.position.y = -42; es.add(gd);
+    for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = r.range(190, 520), h = 8 + r() * r() * 88, w = r.range(22, 50), m = new T.Mesh(bx, new T.MeshBasicMaterial({ color: new T.Color().setHSL(0.58, r() * 0.25, 0.38 + r() * 0.36) })); m.scale.set(w, h + 42, w); m.position.set(Math.cos(a) * d, (h - 42) / 2, Math.sin(a) * d); m.rotation.y = Math.floor(r() * 2) * 0.12; es.add(m); }
+    return pm.fromScene(es, 0.035, 1, 5000).texture;
+  })();
+  scene.add(new T.HemisphereLight(0xcfe2ff, 0x5a5644, 0.62));
   const sun = new T.DirectionalLight(0xfff1dc, 3.2); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 1200; sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
@@ -160,7 +168,7 @@
     const E = eff();
     $('gPreset').value = gfx.preset; $('gScale').value = Math.round(E.scale * 100); $('gScaleV').textContent = Math.round(E.scale * 100) + '%';
     $('gView').value = E.view; $('gViewV').textContent = E.view + ' km'; $('gFx').value = Math.round(E.fx * 100); $('gFxV').textContent = Math.round(E.fx * 100) + '%';
-    $('gShadows').checked = E.shadows; $('gSea').checked = E.sea; $('gAA').checked = bootGfx.aa && useAA();
+    $('gShadows').checked = E.shadows; $('gPost').checked = !!E.post; $('gSea').checked = E.sea; $('gAA').checked = bootGfx.aa && useAA();
     $('gAuto').textContent = isAuto() ? 'Auto is holding ' + Math.min(60, gfx.fpsCap || 60) + ' FPS by adjusting resolution and detail. Now on step ' + (auto.lvl + 1) + ' of ' + LADDER.length + (auto.lvl ? '' : ' (full detail)') + '. Moving any slider below switches to Custom.' : 'Fixed settings. Choose Auto to let the game adjust itself to this device.'; $('gFpsCap').value = String(gfx.fpsCap); $('gShowFps').checked = gfx.showFps; $('gPower').value = gfx.power;
     $('gGpu').textContent = gpuName();
     $('gReload').classList.toggle('hidden', useAA() === bootGfx.aa && gfx.power === bootGfx.power);
@@ -172,6 +180,7 @@
   $('gView').oninput = (e) => setGfx('view', +e.target.value, true);
   $('gFx').oninput = (e) => setGfx('fx', +e.target.value / 100, true);
   $('gShadows').onchange = (e) => setGfx('shadows', e.target.checked, true);
+  $('gPost').onchange = (e) => setGfx('post', e.target.checked, true);
   $('gSea').onchange = (e) => setGfx('sea', e.target.checked, true);
   $('gAA').onchange = (e) => setGfx('aa', e.target.checked);
   $('gFpsCap').onchange = (e) => setGfx('fpsCap', +e.target.value);
@@ -266,7 +275,7 @@
     g.ammo = s.weapons.map((w) => ({ def: G.WEAPONS[w.type], count: w.count, max: w.count })); g.weaponIdx = 0; g.flares = s.flares;
     g.state = 'fly'; g.time = 0; g.sortie = 0; g.hasFlown = !!air; g.view = 0; g.camYaw = 0; g.camPitch = 0; g.zoom = 1; g.dropT = 0; g.flareT = 0; g.passT = 0; g.deadT = 0;
     g.gearPrev = g.flight.gear; g.flapPrev = g.flight.flaps; g.flapSet = g.flight.flapsTarget; g.hotBrakes = false; g.flapOverMsg = false; g.gearMove = g.flapMove = false; g.bump = 0; g.buffet = 0; g.headY = 0; g.gearWarn = false; g.squealT = 0;
-    g.deadCam = null; g.hasFlownMission = false; $('btnAgain').textContent = 'Fly again'; g.helpHidden = false; g.camFwd = new V3(0, 0, -1); g.model.visible = true; g.shock = null; g.samGrace = 25;
+    g.deadCam = null; g.deadPart = null; G.fx.wreck.clear(); g.hasFlownMission = false; $('btnAgain').textContent = 'Fly again'; g.helpHidden = false; g.camFwd = new V3(0, 0, -1); g.model.visible = true; g.shock = null; g.samGrace = 25;
     g.missiles.forEach((m) => scene.remove(m.mesh)); g.missiles.length = 0;
     clearMission(); g.diff = diffFor(curLevel()); g.flakT = 3; g.flakBursts = [];
     $('hangar').classList.add('hidden'); $('summary').classList.add('hidden'); $('pause').classList.add('hidden'); $('flightUI').classList.remove('hidden');
@@ -409,7 +418,7 @@
 
   // ---------- temp vectors
   const _a = new V3(), _b = new V3(), _c = new V3(), _fwd = new V3(), _up = new V3(), _right = new V3(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _e = new T.Euler(0, 0, 0, 'YXZ');
-  const X = new V3(1, 0, 0), Y = new V3(0, 1, 0);
+  const _v2 = new T.Vector2(), X = new V3(1, 0, 0), Y = new V3(0, 1, 0);
 
   // ---------- weapons
   function dropBomb() {
@@ -430,7 +439,7 @@
       res = g.world.blast(p, R, b.def.power, (dist) => dist / 450 + Math.random() * 0.8);
       if (pd < R * 2.6) g.shock = { t: pd / 450, dmg: pd < R * 1.3 ? 200 : 70 };
     } else {
-      G.fx.explosion(p, R, camera.position); G.audio.explosion(d, R / 50);
+      const wl = g.world.wallAt(p); G.fx.explosion(p, R, camera.position, { n: wl }); G.audio.explosion(d, R / 50); if (wl || g.world.collide(p, R * 0.4)) G.audio.glass(d, R / 50);
       res = g.world.blast(p, R, b.def.power);
       if (pd < R * 0.7 && g.state === 'fly') hurt(90 * (1 - pd / (R * 0.7)), 'Caught in your own blast');
       if (pd < R * 4 && g.state === 'fly' && !g.flight.onGround) { // pressure wave shoves the aircraft
@@ -487,7 +496,7 @@
     const pos = new V3(site.x, site.y, site.z), dir = _a.copy(g.flight.pos).sub(pos).normalize(); dir.y = Math.max(dir.y, 0.5); dir.normalize();
     g.missiles.push({ mesh, pos, dir: dir.clone(), speed: 80, t: 0, dist: 1e9, minDist: 1e9, away: 0, decoy: null });
     msg('Missile launch detected', 'bad'); G.audio.whoosh();
-    G.fx.explosion({ x: site.x, y: 4, z: site.z }, 12, camera.position);
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; G.fx.boil(site.x, 4, site.z, Math.cos(a) * 16, 2 + Math.random() * 6, Math.sin(a) * 16, 4 + Math.random() * 4, 3, 22, 0.9, 4, 0.75, 0.7, 1.2, -0.3); }
   }
   function updateThreats(dt) {
     const f = g.flight, w = g.world;
@@ -538,7 +547,7 @@
       else if ((m.away > 0.8 && pd > 140) || m.t > 24 || (m.t > 5 && m.speed < 230) || m.pos.y < w.groundHeight(m.pos.x, m.pos.z) || (m.decoy && m.decoy.t > 4.4)) end = m.decoy ? 'decoyed' : 'evaded';
       if (end) {
         scene.remove(m.mesh); g.missiles.splice(i, 1);
-        G.fx.explosion(m.pos, 18, camera.position); G.audio.explosion(camera.position.distanceTo(m.pos), 0.5);
+        G.fx.explosion(m.pos, 18, camera.position, { air: m.pos.y > w.groundHeight(m.pos.x, m.pos.z) + 15 }); G.audio.explosion(camera.position.distanceTo(m.pos), 0.5);
         if (end === 'hit') hurt(60, 'Shot down by a surface-to-air missile');
         else if (g.state === 'fly') earn(end === 'evaded' ? 20000 : 8000, end === 'evaded' ? 'Missile out-maneuvered' : 'Missile decoyed by flares');
       } else if (g.state === 'fly') G.audio.warn('missile', dt, 1 - clamp(pd / 4000, 0, 1));
@@ -637,7 +646,7 @@
         if (t.alt > 7000) m.userData.engines.forEach((en) => { _a.set(en[0], en[1], en[2] + 6).applyQuaternion(m.quaternion).add(m.position); G.fx.trail(_a.x, _a.y, _a.z, 5, 0.35, 14); });
       }
       if (m.visible && g.state === 'fly' && m.position.distanceTo(f.pos) < (t.spec.span + g.spec.span) * 0.45) {
-        G.fx.explosion(m.position, 40, camera.position); f.crash('Collision with another aircraft');
+        G.fx.aircraftBlast(m.position, m.userData.v || f.vel, t.spec.span, 'air', camera.position); G.fx.wreck.spawn(m, t.spec.span, t.spec.length, { x: f.vel.x * 0.25, y: 0, z: f.vel.z * 0.25 }, 1, 26, 4); f.crash('Collision with another aircraft');
         if (t.kind === 'ap') { t.phase = 'wait'; t.wait = 60; m.visible = false; } else t.alt = -500;
       }
       // an aircraft too far away to cover a pixel is not drawn, and its marker lights only show close in (layer 3 is never rendered)
@@ -679,7 +688,7 @@
       const dx = f.pos.x - m.position.x, dy = f.pos.y - m.position.y, dz = f.pos.z - m.position.z, rp = g.spec.span * 0.3, k = b.R / 13;
       if (Math.abs(dx) > 80 || Math.abs(dz) > 80 || Math.abs(dy) > 90) continue;
       const env = (dx * dx + dz * dz) / ((b.R + rp) * (b.R + rp)) + ((dy - k * -2) * (dy - k * -2)) / ((17 * k + rp) * (17 * k + rp)) < 1, basket = Math.hypot(dx, dz) < 3 * k + rp && dy < -14 * k && dy > -29 * k - rp;
-      if (env || basket) { b.alive = false; m.visible = false; G.fx.explosion(m.position, 40, camera.position); G.audio.explosion(camera.position.distanceTo(m.position), 0.7); f.crash('Collided with a hot-air balloon'); }
+      if (env || basket) { b.alive = false; m.visible = false; G.fx.explosion(m.position, 40, camera.position, { air: true }); G.audio.explosion(camera.position.distanceTo(m.position), 0.7); f.crash('Collided with a hot-air balloon'); }
     }
   }
   function updateNaval(dt) {
@@ -973,7 +982,7 @@
       g.camFwd.lerp(_fwd, 1 - Math.exp(-4 * dt)).normalize();
       let by = Math.atan2(-g.camFwd.x, -g.camFwd.z), bp = Math.asin(clamp(g.camFwd.y, -1, 1));
       if (s.rocket) { by = 0.6; bp = 0.25; }
-      const yaw = by + g.camYaw, pitch = clamp(bp * 0.75 + g.camPitch - 0.16, -1.5, 1.5), dist = s.cam.dist * g.zoom * (g.state === 'dead' ? 2.5 : 1);
+      const yaw = by + g.camYaw, pitch = clamp(bp * 0.75 + g.camPitch - 0.16, -1.5, 1.5), dist = s.cam.dist * g.zoom * (g.state === 'dead' ? 2.5 + 2 * G.smoothstep(0, 2.5, g.deadT) : 1);
       _a.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       _b.copy(f.pos); _b.y += s.cam.height * 0.35;
       camera.position.copy(_b).addScaledVector(_a, -dist);
@@ -989,7 +998,8 @@
     sky.material.uniforms.space.value = space; stars.material.opacity = G.smoothstep(0.35, 1, space);
     scene.fog.density = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000);
     sun.position.copy(f.pos).addScaledVector(G.SUN, 500); sun.target.position.copy(f.pos);
-    fx.setScale(g.H, camera.fov);
+    const far = g.farShadow; if (far) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
+    fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, scene.fog, clamp(g.world.groundHeight(f.pos.x, f.pos.z), G.SEA, 0));
   }
 
   // The aircraft has flown into a building. What happens to the building depends on how heavy and fast the aircraft was
@@ -1000,15 +1010,20 @@
     g.bldHit = true;
     { const hv = Math.hypot(f.vel.x, f.vel.z) || 1, dir = new V3(f.vel.x / hv, 0, f.vel.z / hv), d0 = 70 + s.span * 2.2; // how far back the wreck camera settles
       g.deadCam = { look: f.pos.clone(), dir, d: Math.min(d0, s.cam.dist), d0, max: d0 + 190, h: 6, drop: Math.min(f.pos.y * 0.5, 60) }; }
-    G.fx.planeImpact(f.pos, f.vel, s.span, mass, camera.position);
+    // where the line of flight leaves the building again: fuel and wreckage burst out there
+    const vx = f.vel.x / V, vz = f.vel.z / V, tx = Math.abs(vx) > 0.02 ? (b.x + Math.sign(vx) * b.hw - f.pos.x) / vx : 1e9, tz = Math.abs(vz) > 0.02 ? (b.z + Math.sign(vz) * b.hd - f.pos.z) / vz : 1e9, th = clamp(Math.min(tx, tz), 4, 90), en = Math.sqrt(mass / 12000) * V / 150;
+    const ex = { x: f.pos.x + vx * th, y: Math.max(3, f.pos.y + f.vel.y / V * th * 0.6), z: f.pos.z + vz * th }, r0 = clamp(s.span * 0.34, 5, 20);
+    G.fx.planeImpact(f.pos, f.vel, s.span, mass, camera.position, ex); G.audio.glass(camera.position.distanceTo(f.pos), 1.6);
+    w.addHit(f.pos, 26 + s.span * 1.5, 1.4, r0); [-1, 1].forEach((k) => w.addHit({ x: f.pos.x - vz * k * r0 * 0.95, y: f.pos.y + k * 1.5, z: f.pos.z + vx * k * r0 * 0.95 }, 18 + s.span, 1.2, r0 * 0.6));
+    if (en * 40 > th) { w.addHit(ex, 20 + s.span, 1.2, r0 * 0.75); w.shatter(ex, 20 + s.span, 0.7); } w.shatter(f.pos, 28 + s.span * 1.6, 1.3);
+    G.fx.wreck.spawn(g.model, s.span, s.length, f.vel, -0.07, 13, 5); // what does not go in falls down the face
     G.audio.explosion(camera.position.distanceTo(f.pos), clamp(1 + Math.sqrt(mass / 12000) * 0.35, 1.2, 2.6));
     w.blast(f.pos, 12 + s.span * 0.25, 0.35); // windows and small structures right at the point of entry
     if (!b.alive) return;
     b.hp -= Math.sqrt(mass / 12000) * (V / 150) * 1.1;
     if (b.hp <= 0) w.destroy(b, tall ? 3 + Math.random() * 3 : 0.35, tall ? null : f.pos); // a tower stands for a few seconds before it goes
     else {
-      w.scorchAt(b, f.pos, 16 + s.span * 0.9);
-      if (!tall && !b.scorched) w.scorch(b);
+      b.scorched = true;
       if (tall && b.hp / b.maxHp < 0.5) { w.destroy(b, 15 + Math.random() * 12, null); setTimeout(() => { if (g.state === 'dead') msg('The fire has weakened the structure — the tower is coming down', 'bad'); }, 9000); }
     }
   }
@@ -1018,8 +1033,9 @@
     const f = g.flight;
     if (g.bldHit) g.bldHit = false; // the strike on the building has already made its own fireball and fires
     else {
-      G.fx.explosion(f.pos, 55, camera.position); G.audio.explosion(camera.position.distanceTo(f.pos), 1.5);
-      G.fx.addEmitter({ x: f.pos.x, y: Math.max(1, g.world.groundHeight(f.pos.x, f.pos.z) + 1), z: f.pos.z, size: 10, life: 40, fire: 20 });
+      const gh = g.world.groundHeight(f.pos.x, f.pos.z), air = f.pos.y > gh + 14, wet = g.world.surfaceAt(f.pos.x, f.pos.z) === 'water', p = f.pos.clone(); if (!air) p.y = Math.max(p.y, gh + 1);
+      G.fx.aircraftBlast(p, f.vel, g.spec.span, air ? 'air' : wet ? 'water' : 'ground', camera.position); G.audio.explosion(camera.position.distanceTo(f.pos), 1.6);
+      g.model.position.y = Math.max(g.model.position.y, gh + 2); g.deadPart = G.fx.wreck.spawn(g.model, g.spec.span, g.spec.length, { x: f.vel.x, y: air ? f.vel.y : Math.abs(f.vel.y) * 0.12, z: f.vel.z }, air ? 0.8 : 0.42, air ? 24 : 13, air ? 3 : 9);
     }
     if (document.pointerLockElement) document.exitPointerLock();
     if (g.mission) g.mission.phase = 'failed';
@@ -1111,7 +1127,7 @@
         if (f.stalled) G.audio.warn('stall', dt, 0); else if (g.pullUp && !g.missiles.length) G.audio.warn('pullup', dt, 0); else if (g.gearWarn && !g.missiles.length) G.audio.warn('gear', dt, 0);
       }
       predT -= dt; if (predT <= 0) { predT = 0.05; predictImpact(); }
-    } else if (g.state === 'dead') { g.deadT += dt; g.camYaw += dt * 0.15; g.impact = null; }
+    } else if (g.state === 'dead') { g.deadT += dt; g.camYaw += dt * 0.15; g.impact = null; if (g.deadPart && !g.deadCam && g.deadPart.pos.y > -20) f.pos.lerp(g.deadPart.pos, 1 - Math.exp(-1.7 * dt)); } // the view follows the main piece down
 
     updateBombs(dt); updateThreats(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); updateMission(dt); updateRush(dt); updateLanding(dt);
     w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727); // pixels per metre against 1080p at 60°
@@ -1133,8 +1149,9 @@
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
   const elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
-    renderer.render(scene, camera);
     const cp = g.model && g.model.userData.cockpit;
+    if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
+    if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1);
       renderer.render(scene, camera);
@@ -1170,7 +1187,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     if (gfx.fpsCap > 0 && now - last < 1000 / gfx.fpsCap - 1.5) return; // frame limiter
-    const raw = (now - last) / 1000; last = now;
+    const raw = (now - last) / 1000; last = now; renderer.info.reset();
     // frame pacing: the display's own timing jitters by a millisecond or two; feeding that straight into the simulation
     // makes motion shimmer, so small variations are smoothed out and only real changes in frame time pass through
     let dt = Math.min(0.05, raw); dtS = Math.abs(dt - dtS) < 0.004 ? dtS + (dt - dtS) * 0.2 : dt; dt = dtS;
@@ -1198,12 +1215,14 @@
   // ---------- boot
   setTimeout(() => {
     G.fx = new G.FX(scene);
-    g.world = new G.World(scene);
+    g.world = new G.World(scene, cityEnv);
+    const post = new G.Post(renderer, scene, bootGfx.aa ? 4 : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene);
     spawnTraffic(); spawnNaval(); spawnBalloons();
-    scene.traverse((o) => { if (o.isLight) o.layers.enable(1); }); // the cockpit pass (layer 1) is lit by the same lights
+    scene.traverse((o) => { if (o.isLight) { o.layers.enable(1); o.layers.enable(2); } }); // the cockpit pass (layer 1) is lit by the same lights
     if (isAuto()) auto.lvl = autoStart();
     applyGfx();
-    renderer.compile(scene, camera); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
+    if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
+    renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     $('loading').classList.add('hidden');
     toHangar();
     requestAnimationFrame(frame);

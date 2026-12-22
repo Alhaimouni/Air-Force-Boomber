@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const T = THREE, GB = G.GB, C = G.C, clamp = G.clamp;
-  let GLASS = [0x2c4a6a, 0x3f6b7c, 0x1c2a3a, 0x4d6f8f, 0x356b5c, 0x6b5a3a, 0x27323d, 0x5b7fa6, 0x2e5d7a, 0x4a3f5c, 0x7a8c96];
+  let GLASS = [0x5c7f9c, 0x6f98a6, 0x3f5468, 0x7d9bb4, 0x5f8f84, 0x94826a, 0x4a5a66, 0x86a4bd, 0x56829c, 0x8d9aa4, 0xa3b4bd];
   let STONE = [0xc9b99a, 0xb5a88f, 0xd8d2c4, 0x9c948a, 0xa89f95, 0xcfc3ad, 0xb8a27e];
   let CONC = [0x9a9a96, 0x8a8c8e, 0xb0aeaa, 0x7d7f82, 0xa5a29b];
   let BRICK = [0x8a4b3a, 0x9c5a45, 0x7a4034, 0xa86a50, 0x6e3b30, 0xb07a5a, 0x93614c];
@@ -33,7 +33,7 @@
       gb.box(0, h, 0, w * 0.55, 7, d * 0.55, pc(CONC)); if (R.chance(0.5)) antenna(gb, 0, h + 7, 0, h * 0.18);
     },
     setback(gb, w, d, h) {
-      const n = R.int(3, 5), col = pc(STONE), f = fc(3, 3.7, 1); let y = 0;
+      const n = R.int(3, 5), col = pc(GLASS), f = fc(3, 3.7, 2); let y = 0;
       for (let i = 0; i < n; i++) {
         const s = 1 - i * (0.62 / n), hh = h * (i === 0 ? 0.45 : 0.55 / (n - 1));
         gb.box(0, y, 0, w * s, hh, d * s, col, f, roofC()); y += hh;
@@ -51,7 +51,7 @@
     },
     pyramidTop(gb, w, d, h) {
       const s = Math.min(w, d), hb = h * 0.8;
-      gb.box(0, 0, 0, s, hb, s, pc(STONE), fc(2.8, 3.7, R.chance(0.5) ? 1 : 4));
+      gb.box(0, 0, 0, s, hb, s, pc(GLASS), fc(2.8, 3.7, R.chance(0.5) ? 2 : 2));
       gb.prism(GB.rect(0, 0, s, s), hb, h, C(R.pick([0x3f7a66, 0x2f3438, 0x7a5a3a])), null, { top: 0.02 });
       antenna(gb, 0, h, 0, 14);
     },
@@ -61,7 +61,7 @@
     },
     hexTower(gb, w, d, h) {
       const r = Math.min(w, d) / 2;
-      gb.prism(GB.ngon(0, 0, r, r, 6), 0, h, pc(GLASS), fc(2.4, 3.7, R.chance(0.6) ? 2 : 3), { capCol: roofC() });
+      gb.prism(GB.ngon(0, 0, r, r, 6), 0, h, pc(GLASS), fc(2.4, 3.7, R.chance(0.6) ? 2 : 2), { capCol: roofC() });
       gb.prism(GB.ngon(0, 0, r * 0.5, r * 0.5, 6), h, h + 8, pc(CONC));
     },
     slantTop(gb, w, d, h) {
@@ -82,26 +82,26 @@
       gb.prism(GB.ngon(0, 0, w * 0.2, d * 0.12, 16), h, h + 6, pc(CONC));
     },
     triangle(gb, w, d, h) {
-      gb.prism(GB.ngon(0, 0, w * 0.6, d * 0.6, 3, R() * 6), 0, h, pc(R.chance(0.5) ? GLASS : STONE), fc(2.6, 3.7, R.chance(0.5) ? 2 : 1), { capCol: roofC() });
+      gb.prism(GB.ngon(0, 0, w * 0.6, d * 0.6, 3, R() * 6), 0, h, pc(R.chance(0.5) ? GLASS : GLASS), fc(2.6, 3.7, R.chance(0.5) ? 2 : 2), { capCol: roofC() });
     },
     finSlab(gb, w, d, h) {
-      gb.box(0, 0, 0, w, h, d * 0.45, pc(STONE), fc(2.2, h, 4), roofC());
+      gb.box(0, 0, 0, w, h, d * 0.45, pc(GLASS), fc(2.2, 3.7, 2), roofC());
       gb.box(0, 0, 0, w * 0.25, h + 9, d * 0.5, pc(CONC));
     },
     cross(gb, w, d, h) {
       const a = w / 2, b = w * 0.2, P = [[-b, -a], [b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a], [-b, a], [-b, b], [-a, b], [-a, -b], [-b, -b]];
-      gb.prism(P, 0, h, pc(STONE), fc(3, 3.6, 1), { capCol: roofC() });
+      gb.prism(P, 0, h, pc(GLASS), fc(3, 3.6, 2), { capCol: roofC() });
       gb.box(0, h, 0, b * 2, 10, b * 2, pc(CONC)); spire(gb, 0, h + 10, 0, b * 0.5, 22, C(0x8f9aa0));
     },
     weddingCake(gb, w, d, h) {
-      const r = Math.min(w, d) / 2, n = R.int(3, 5), col = pc(STONE), f = fc(2.6, 3.7, 1); let y = 0;
+      const r = Math.min(w, d) / 2, n = R.int(3, 5), col = pc(GLASS), f = fc(2.6, 3.7, 2); let y = 0;
       for (let i = 0; i < n; i++) { const hh = h / n; gb.cyl(0, y, 0, r * (1 - i * 0.7 / n), hh, 20, col, f, { capCol: roofC() }); y += hh; }
       spire(gb, 0, y, 0, r * 0.12, h * 0.18, C(0xc8c8c8));
     },
     notched(gb, w, d, h) {
       const col = pc(GLASS), f = fc(2.5, 3.7, 2);
       gb.box(-w * 0.2, 0, 0, w * 0.55, h, d * 0.8, col, f, roofC());
-      gb.box(w * 0.22, 0, 0, w * 0.45, h * R.range(0.55, 0.8), d * 0.6, pc(GLASS), fc(2.5, 3.7, 3), roofC());
+      gb.box(w * 0.22, 0, 0, w * 0.45, h * R.range(0.55, 0.8), d * 0.6, pc(GLASS), fc(2.5, 3.7, 2), roofC());
       antenna(gb, -w * 0.2, h, 0, 20);
     },
     octagon(gb, w, d, h) {
@@ -121,16 +121,16 @@
       gb.box(0, h, 0, w + 1.2, 1, d + 1.2, pc(STONE));
       if (R.chance(0.6)) { gb.cyl(w * 0.25, h + 1, d * 0.2, 2, 4, 8, C(0x6b4a35), null, { capCol: C(0x4a3525) }); }
     },
-    office(gb, w, d, h) { gb.box(0, 0, 0, w, h, d, pc(CONC), fc(4, 3.6, 3), roofC()); roofClutter(gb, w, d, h); },
+    office(gb, w, d, h) { gb.box(0, 0, 0, w, h, d, pc(GLASS), fc(2.4, 3.6, 2), roofC()); roofClutter(gb, w, d, h); },
     brutalist(gb, w, d, h) {
       const col = pc(CONC);
-      gb.box(0, 0, 0, w * 0.8, h * 0.85, d * 0.8, col, fc(3.5, 3.6, 1));
+      gb.box(0, 0, 0, w * 0.8, h * 0.85, d * 0.8, C(0x6f8fa4), fc(3.5, 3.6, 2));
       gb.box(0, h * 0.85, 0, w, h * 0.15, d, col, fc(3.5, 3.6, 3), roofC());
       gb.box(-w * 0.45, 0, 0, w * 0.12, h + 4, d * 0.3, col); gb.box(w * 0.45, 0, 0, w * 0.12, h + 4, d * 0.3, col);
     },
     lshape(gb, w, d, h) {
       const a = w / 2, b = d / 2, t = 0.42;
-      gb.prism([[-a, -b], [a, -b], [a, -b + d * t], [-a + w * t, -b + d * t], [-a + w * t, b], [-a, b]], 0, h, pc(R.chance(0.5) ? BRICK : PAINT), fc(3.2, 3.2, 1), { capCol: roofC() });
+      gb.prism([[-a, -b], [a, -b], [a, -b + d * t], [-a + w * t, -b + d * t], [-a + w * t, b], [-a, b]], 0, h, pc(R.chance(0.5) ? GLASS : PAINT), fc(2.8, 3.2, 2), { capCol: roofC() });
     },
     ushape(gb, w, d, h) {
       const a = w / 2, b = d / 2, t = w * 0.28;
@@ -138,13 +138,13 @@
     },
     parking(gb, w, d, h) { h = Math.min(h, 20); gb.box(0, 0, 0, w, h, d, pc(CONC), fc(7, 3.1, 3), C(0x55585a)); gb.box(w * 0.4, h, d * 0.4, 5, 3.5, 5, pc(CONC)); },
     hotel(gb, w, d, h) {
-      gb.box(0, 0, 0, w, h, d * 0.4, pc(PAINT), fc(3.6, 3.1, 1), roofC());
+      gb.box(0, 0, 0, w, h, d * 0.4, pc(GLASS), fc(2.8, 3.1, 2), roofC());
       gb.box(0, 0, d * 0.3, w * 0.7, 7, d * 0.4, pc(GLASS), fc(3, 7, 2), roofC());
       gb.box(0, h, 0, w * 0.5, 3, 0.8, C(0xb0261e));
     },
     hospital(gb, w, d, h) {
       const a = w / 2, b = d / 2, t = w * 0.26, m = d * 0.16;
-      gb.prism([[-a, -b], [-a + t, -b], [-a + t, -m], [a - t, -m], [a - t, -b], [a, -b], [a, b], [a - t, b], [a - t, m], [-a + t, m], [-a + t, b], [-a, b]], 0, h, C(0xeeeeea), fc(3.4, 3.5, 3), { capCol: roofC() });
+      gb.prism([[-a, -b], [-a + t, -b], [-a + t, -m], [a - t, -m], [a - t, -b], [a, -b], [a, b], [a - t, b], [a - t, m], [-a + t, m], [-a + t, b], [-a, b]], 0, h, C(0x9fb6c2), fc(2.6, 3.5, 2), { capCol: roofC() });
       gb.cyl(0, h, 0, 5, 0.6, 12, C(0xb0261e));
     },
     mall(gb, w, d, h) {
@@ -152,10 +152,10 @@
       gb.prism(GB.rect(0, 0, w * 0.3, d * 0.3), 13, 22, pc(GLASS), fc(3, 3, 2), { top: 0.05 });
     },
     curtainMid(gb, w, d, h) { gb.box(0, 0, 0, w, h, d, pc(GLASS), fc(2, 3.6, 2), roofC()); roofClutter(gb, w, d, h); },
-    roundMid(gb, w, d, h) { const r = Math.min(w, d) / 2; gb.cyl(0, 0, 0, r, h, 18, pc(PAINT), fc(3, 3.3, 3), { capCol: roofC() }); gb.cyl(0, h, 0, r * 0.4, 3, 10, pc(CONC)); },
+    roundMid(gb, w, d, h) { const r = Math.min(w, d) / 2; gb.cyl(0, 0, 0, r, h, 18, pc(GLASS), fc(2.4, 3.3, 2), { capCol: roofC() }); gb.cyl(0, h, 0, r * 0.4, 3, 10, pc(CONC)); },
     terrace(gb, w, d, h) {
-      const col = pc(PAINT), n = 4;
-      for (let i = 0; i < n; i++) gb.box(0, i * h / n, -i * d * 0.08, w, h / n, d * (1 - i * 0.16), col, fc(3.4, h / n, 3), C(0x5f7a4a));
+      const col = pc(GLASS), n = 4;
+      for (let i = 0; i < n; i++) gb.box(0, i * h / n, -i * d * 0.08, w, h / n, d * (1 - i * 0.16), col, fc(2.6, h / n / Math.max(1, Math.round(h / n / 3.6)), 2), C(0x5f7a4a));
     }
   };
   let midKeys = Object.keys(mids);
@@ -378,14 +378,14 @@
       low: ['rowhouse', 'rowhouse', 'rowhouse', 'houses', 'smallApt', 'school'], mid: ['apartment', 'apartment', 'lshape', 'ushape', 'office', 'curtainMid', 'brutalist', 'hotel'] },
     paris: { STONE: [0xe2d8c0, 0xd9cdb2, 0xe8e0cc, 0xd2c6aa], PAINT: [0xe8dfc8, 0xe2d8c0, 0xefe8d8], ROOF: [0x5a6670, 0x4f5a64, 0x66727c], lawn: 0x6f7a5c,
       low: ['haussmann', 'haussmann', 'haussmann', 'smallApt'], mid: ['haussmann', 'haussmann', 'haussmann', 'haussmann', 'hotel', 'ushape'], tower: ['glassBox', 'slantTop', 'tapered', 'ellipse', 'finSlab'] },
-    gulf: { road: 0x5a544a, GLASS: [0x2c6a8a, 0x3f8fa8, 0x1c3a4a, 0x5ba0c6, 0x2e7d7a, 0x8a7440, 0x9fb8c6, 0x4d6f8f, 0x1f5f6f], STONE: [0xe6dcc4, 0xd8ccb0, 0xf0e8d6], CONC: [0xd0c8b8, 0xc4bca8, 0xddd6c8],
+    gulf: { road: 0x5a544a, GLASS: [0x5a8ba6, 0x6ba4b6, 0x3d5c6e, 0x82b0c8, 0x5a9692, 0xa08d62, 0xadc2cc, 0x7391aa, 0x4c808e], STONE: [0xe6dcc4, 0xd8ccb0, 0xf0e8d6], CONC: [0xd0c8b8, 0xc4bca8, 0xddd6c8],
       BRICK: [0xe2d6ba, 0xd6c8a6, 0xeee4cc], PAINT: [0xf2ecdc, 0xe8dfc8, 0xf6f2e8, 0xe0d4b8], ROOF: [0xd8d0bc, 0xc8beaa], lawn: 0xc8b488, walk: 0x9a917c, park: 0x6f8a4a, trees: false,
       low: ['flats', 'flats', 'villa', 'smallApt', 'flats'], mid: ['curtainMid', 'hotel', 'roundMid', 'mall', 'terrace', 'office', 'curtainMid'],
       tower: ['glassBox', 'twisted', 'twisted', 'tapered', 'cylinder', 'ellipse', 'slantTop', 'octagon', 'weddingCake', 'stacked', 'hexTower', 'notched', 'triangle'] },
     cairo: { road: 0x5a544a, STONE: [0xcdb98e, 0xbfa97c, 0xd8c8a0], CONC: [0xb8a888, 0xa89878, 0xc4b494], BRICK: [0xa8764e, 0xb88a5e, 0x9a6a48, 0xc09a6c, 0xae8256], PAINT: [0xd8c8a0, 0xcdb98e, 0xe2d4b0, 0xc4ae84],
       ROOF: [0xb8a888, 0xa89878], lawn: 0xb89c6c, walk: 0x8a7e68, park: 0x6f8a4a, trees: false,
       low: ['flats', 'flats', 'flats', 'smallApt', 'flats', 'masjid'], mid: ['flatsMid', 'flatsMid', 'apartment', 'apartment', 'brutalist', 'lshape', 'masjid'], tower: ['glassBox', 'setback', 'finSlab', 'cross', 'pyramidTop', 'cylinder'] },
-    levant: { road: 0x5a544a, GLASS: [0x2c4a6a, 0x3f6b7c, 0x4d6f8f, 0x5b86a8, 0x2e5d7a, 0x6b5a3a], STONE: [0xf0e8d6, 0xe6dcc6, 0xf4eee0], CONC: [0xdcd2bc, 0xd0c6b0], BRICK: [0xece2cc, 0xe2d6bc, 0xf2ead8, 0xe6dcc6], PAINT: [0xf2ecdc, 0xeae2cf, 0xf6f1e4, 0xe4dac4, 0xefe6d2, 0xf8f4ea],
+    levant: { road: 0x5a544a, GLASS: [0x5c7f9c, 0x6f98a6, 0x7d9bb4, 0x86a8c0, 0x56829c, 0x94826a], STONE: [0xf0e8d6, 0xe6dcc6, 0xf4eee0], CONC: [0xdcd2bc, 0xd0c6b0], BRICK: [0xece2cc, 0xe2d6bc, 0xf2ead8, 0xe6dcc6], PAINT: [0xf2ecdc, 0xeae2cf, 0xf6f1e4, 0xe4dac4, 0xefe6d2, 0xf8f4ea],
       ROOF: [0xd8cdb6, 0xc8bca4], lawn: 0xc4b48e, walk: 0xa39a84, park: 0x6f8a4a, trees: false,
       low: ['ammanApt', 'ammanApt', 'ammanApt', 'ammanApt', 'flats', 'ammanVilla', 'ammanVilla', 'masjid'], mid: ['ammanBlock', 'ammanBlock', 'ammanBlock', 'flatsMid', 'flatsMid', 'hotel', 'masjid', 'mall'], tower: ['glassBox', 'tapered', 'slantTop', 'ellipse', 'notched'] }
   };
@@ -812,7 +812,7 @@
     const sh = new T.Shape();
     for (let i = 0; i < 96; i++) { const p = G.cityEdge(city, i / 96 * 6.2832, 130); if (i) sh.lineTo(p[0] - city.x, p[1] - city.z); else sh.moveTo(p[0] - city.x, p[1] - city.z); }
     const geo = new T.ShapeGeometry(sh); geo.rotateX(Math.PI / 2);
-    const base = new T.Mesh(geo, new T.MeshStandardMaterial({ color: col, roughness: 0.95, side: T.DoubleSide }));
+    const base = new T.Mesh(geo, G.sunShadow(new T.MeshStandardMaterial({ color: col, roughness: 0.95, side: T.DoubleSide })));
     base.position.set(city.x, 0.04, city.z); base.receiveShadow = true; parent.add(base);
   }
   function landmarkAt(slabs, def, cx, cz, sz) {
