@@ -56,9 +56,9 @@ window.G = {};
       thrustDry: 76300, thrustAB: 127000, machThrust: 0.1,
       CL0: 0.08, CLa: 4.0, alphaStall: 0.44, flapCL: 0.45, CD0: 0.0195, k: 0.115, CDw: 0.026,
       maxG: 9, minG: -3, rollRate: 4.2, pitchRate: 0.95, yawRate: 0.35, tauRoll: 0.14, tauPitch: 0.22,
-      qRef: 5500, machLimit: 2.0, ceiling: 15240, gearH: 1.75, maxRot: 0.24, sinkLimit: 6, spool: 0.65,
+      qRef: 5500, machLimit: 2.0, ceiling: 15240, gearH: 2.0, maxRot: 0.24, sinkLimit: 6, spool: 0.65,
       weapons: [{ type: 'mk82', count: 12 }, { type: 'mk84', count: 4 }], flares: 30,
-      cam: { dist: 26, height: 5, cockpit: [0, 1.05, -3.6] },
+      cam: { dist: 26, height: 5, cockpit: [0, 0.93, -3.75] },
       sound: { whine: [900, 3400, 0.05, 'sawtooth'], roar: [900, 0.5], rumble: [160, 0.5], ab: 0.9 },
       stats: 'Mach 2.0 · 9 g · 1 × F110-GE-129'
     },
@@ -70,7 +70,7 @@ window.G = {};
       maxG: 2.5, minG: -1, rollRate: 0.42, pitchRate: 0.13, yawRate: 0.08, tauRoll: 0.6, tauPitch: 0.7,
       qRef: 3200, machLimit: 0.82, ceiling: 12100, gearH: 3.6, maxRot: 0.2, sinkLimit: 4, spool: 0.3,
       weapons: [], flares: 0,
-      cam: { dist: 62, height: 12, cockpit: [-0.5, 1.0, -16.6] },
+      cam: { dist: 62, height: 12, cockpit: [-0.5, 0.95, -15.95] },
       sound: { whine: [240, 760, 0.07, 'sawtooth'], roar: [520, 0.42], rumble: [110, 0.4], ab: 0 },
       stats: 'Mach 0.82 · 2.5 g · 2 × CFM56-5B'
     },
@@ -82,7 +82,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 3.6, pitchRate: 1.0, yawRate: 0.35, tauRoll: 0.18, tauPitch: 0.24,
       qRef: 5200, machLimit: 2.35, ceiling: 19000, gearH: 2.3, maxRot: 0.22, sinkLimit: 6, spool: 0.6,
       weapons: [{ type: 'fab500', count: 10 }, { type: 'kab1500', count: 2 }], flares: 36,
-      cam: { dist: 34, height: 6.5, cockpit: [0, 1.5, -6.2] },
+      cam: { dist: 34, height: 6.5, cockpit: [0, 1.34, -5.8] },
       sound: { whine: [620, 2500, 0.045, 'sawtooth'], roar: [650, 0.55], rumble: [130, 0.6], ab: 1.0 },
       stats: 'Mach 2.35 · 9 g · 2 × AL-31F'
     },
@@ -94,7 +94,7 @@ window.G = {};
       maxG: 7.3, minG: -3, rollRate: 2.0, pitchRate: 0.6, yawRate: 0.3, tauRoll: 0.25, tauPitch: 0.3,
       qRef: 3800, machLimit: 0.6, ceiling: 13700, gearH: 2.1, maxRot: 0.22, sinkLimit: 6.5, spool: 0.4,
       weapons: [{ type: 'mk82', count: 18 }, { type: 'gbu12', count: 6 }], flares: 48,
-      cam: { dist: 30, height: 6, cockpit: [0, 1.3, -4.7] },
+      cam: { dist: 30, height: 6, cockpit: [0, 1.08, -4.8] },
       sound: { whine: [1500, 5200, 0.07, 'sine'], roar: [1300, 0.3], rumble: [150, 0.3], ab: 0 },
       stats: 'Mach 0.56 · 7.3 g · 2 × TF34-GE-100'
     },
@@ -106,7 +106,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 3.8, pitchRate: 0.9, yawRate: 0.35, tauRoll: 0.16, tauPitch: 0.24,
       qRef: 5500, machLimit: 1.6, ceiling: 15240, gearH: 1.95, maxRot: 0.23, sinkLimit: 6, spool: 0.6,
       weapons: [{ type: 'gbu31', count: 2 }, { type: 'gbu12', count: 8 }], flares: 30,
-      cam: { dist: 27, height: 5.2, cockpit: [0, 1.15, -4.3] },
+      cam: { dist: 27, height: 5.2, cockpit: [0, 0.95, -4.35] },
       sound: { whine: [700, 2700, 0.035, 'sawtooth'], roar: [600, 0.7], rumble: [120, 0.75], ab: 1.1 },
       stats: 'Mach 1.6 · 9 g · 1 × F135-PW-100'
     },
@@ -118,7 +118,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 4.0, pitchRate: 1.1, yawRate: 0.45, tauRoll: 0.15, tauPitch: 0.2,
       qRef: 5000, machLimit: 2.25, ceiling: 19800, gearH: 2.0, maxRot: 0.23, sinkLimit: 6, spool: 0.7,
       weapons: [{ type: 'gbu31', count: 2 }, { type: 'gbu12', count: 6 }], flares: 36,
-      cam: { dist: 31, height: 6, cockpit: [0, 1.25, -5.0] },
+      cam: { dist: 31, height: 6, cockpit: [0, 1.12, -5.5] },
       sound: { whine: [800, 3000, 0.035, 'sawtooth'], roar: [750, 0.65], rumble: [140, 0.7], ab: 1.1 },
       stats: 'Mach 2.25 · 9 g · supercruise · 2 × F119-PW-100'
     },
@@ -130,7 +130,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 3.8, pitchRate: 1.1, yawRate: 0.45, tauRoll: 0.16, tauPitch: 0.2,
       qRef: 5000, machLimit: 2.0, ceiling: 20000, gearH: 2.1, maxRot: 0.23, sinkLimit: 6, spool: 0.65,
       weapons: [{ type: 'fab500', count: 8 }, { type: 'kab1500', count: 2 }], flares: 36,
-      cam: { dist: 32, height: 6, cockpit: [0, 1.3, -5.4] },
+      cam: { dist: 32, height: 6, cockpit: [0, 1.2, -5.5] },
       sound: { whine: [560, 2300, 0.04, 'sawtooth'], roar: [600, 0.6], rumble: [125, 0.65], ab: 1.0 },
       stats: 'Mach 2.0 · 9 g · 2 × AL-41F1'
     },
@@ -142,7 +142,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 4.0, pitchRate: 1.0, yawRate: 0.35, tauRoll: 0.15, tauPitch: 0.22,
       qRef: 5300, machLimit: 2.25, ceiling: 18000, gearH: 1.9, maxRot: 0.23, sinkLimit: 6, spool: 0.65,
       weapons: [{ type: 'fab500', count: 6 }], flares: 30,
-      cam: { dist: 29, height: 5.5, cockpit: [0, 1.25, -4.9] },
+      cam: { dist: 29, height: 5.5, cockpit: [0, 1.05, -4.35] },
       sound: { whine: [680, 2700, 0.045, 'sawtooth'], roar: [700, 0.55], rumble: [135, 0.6], ab: 1.0 },
       stats: 'Mach 2.25 · 9 g · 2 × RD-33'
     },
@@ -154,7 +154,7 @@ window.G = {};
       maxG: 9, minG: -3.2, rollRate: 4.4, pitchRate: 1.1, yawRate: 0.4, tauRoll: 0.13, tauPitch: 0.2,
       qRef: 5000, machLimit: 1.8, ceiling: 15800, gearH: 1.85, maxRot: 0.25, sinkLimit: 6.5, spool: 0.7,
       weapons: [{ type: 'gbu12', count: 6 }, { type: 'mk82', count: 6 }], flares: 32,
-      cam: { dist: 27, height: 5, cockpit: [0, 1.1, -3.9] },
+      cam: { dist: 27, height: 5, cockpit: [0, 0.9, -4.15] },
       sound: { whine: [950, 3300, 0.045, 'sawtooth'], roar: [850, 0.5], rumble: [150, 0.5], ab: 0.9 },
       stats: 'Mach 1.8 · 9 g · 2 × Snecma M88'
     },
@@ -166,7 +166,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 4.4, pitchRate: 1.15, yawRate: 0.4, tauRoll: 0.13, tauPitch: 0.2,
       qRef: 5000, machLimit: 2.0, ceiling: 16800, gearH: 1.9, maxRot: 0.25, sinkLimit: 6, spool: 0.7,
       weapons: [{ type: 'gbu12', count: 6 }, { type: 'gbu31', count: 2 }], flares: 32,
-      cam: { dist: 28, height: 5.2, cockpit: [0, 1.15, -4.2] },
+      cam: { dist: 28, height: 5.2, cockpit: [0, 0.96, -4.35] },
       sound: { whine: [900, 3200, 0.04, 'sawtooth'], roar: [800, 0.55], rumble: [145, 0.55], ab: 1.0 },
       stats: 'Mach 2.0 · 9 g · 2 × EJ200'
     },
@@ -178,7 +178,7 @@ window.G = {};
       maxG: 9, minG: -3, rollRate: 3.6, pitchRate: 1.0, yawRate: 0.4, tauRoll: 0.17, tauPitch: 0.22,
       qRef: 5000, machLimit: 2.0, ceiling: 20000, gearH: 2.1, maxRot: 0.23, sinkLimit: 6, spool: 0.65,
       weapons: [{ type: 'ls6', count: 6 }], flares: 36,
-      cam: { dist: 33, height: 6, cockpit: [0, 1.3, -6.2] },
+      cam: { dist: 33, height: 6, cockpit: [0, 1.14, -6.35] },
       sound: { whine: [600, 2400, 0.04, 'sawtooth'], roar: [620, 0.6], rumble: [125, 0.65], ab: 1.0 },
       stats: 'Mach 2.0 · 9 g · 2 × WS-10C'
     },
@@ -190,7 +190,7 @@ window.G = {};
       maxG: 2.0, minG: -0.8, rollRate: 0.3, pitchRate: 0.11, yawRate: 0.07, tauRoll: 0.8, tauPitch: 0.8,
       qRef: 3000, machLimit: 0.84, ceiling: 15000, gearH: 3.5, maxRot: 0.13, sinkLimit: 4, spool: 0.3,
       weapons: [{ type: 'mk82', count: 51 }, { type: 'mk84', count: 18 }, { type: 'gbu31', count: 12 }], flares: 0,
-      cam: { dist: 80, height: 15, cockpit: [-0.5, 1.75, -21.6] },
+      cam: { dist: 80, height: 15, cockpit: [-0.5, 1.55, -20.9] },
       sound: { whine: [260, 800, 0.05, 'sawtooth'], roar: [450, 0.5], rumble: [95, 0.75], ab: 0 },
       stats: 'Mach 0.84 · 31 t of bombs · 8 × TF33-P-3'
     },
@@ -202,7 +202,7 @@ window.G = {};
       maxG: 3.0, minG: -1, rollRate: 0.75, pitchRate: 0.2, yawRate: 0.1, tauRoll: 0.45, tauPitch: 0.55,
       qRef: 3600, machLimit: 1.25, ceiling: 18000, gearH: 3.6, maxRot: 0.16, sinkLimit: 4.5, spool: 0.45,
       weapons: [{ type: 'mk82', count: 84 }, { type: 'mk84', count: 24 }, { type: 'gbu31', count: 24 }], flares: 40,
-      cam: { dist: 72, height: 13, cockpit: [-0.5, 1.6, -17.9] },
+      cam: { dist: 72, height: 13, cockpit: [-0.5, 1.15, -17.7] },
       sound: { whine: [420, 1500, 0.035, 'sawtooth'], roar: [520, 0.65], rumble: [105, 0.8], ab: 1.2 },
       stats: 'Mach 1.25 · swing wing · 4 × F101-GE-102'
     },
@@ -214,7 +214,7 @@ window.G = {};
       maxG: 2.5, minG: -1, rollRate: 0.6, pitchRate: 0.17, yawRate: 0.09, tauRoll: 0.5, tauPitch: 0.6,
       qRef: 3600, machLimit: 2.05, ceiling: 16000, gearH: 4.0, maxRot: 0.15, sinkLimit: 4.5, spool: 0.4,
       weapons: [{ type: 'fab500', count: 60 }, { type: 'kab1500', count: 12 }], flares: 40,
-      cam: { dist: 86, height: 15, cockpit: [-0.5, 1.8, -21.8] },
+      cam: { dist: 86, height: 15, cockpit: [-0.5, 1.3, -21.6] },
       sound: { whine: [380, 1300, 0.035, 'sawtooth'], roar: [480, 0.7], rumble: [95, 0.9], ab: 1.3 },
       stats: 'Mach 2.05 · swing wing · 4 × NK-32'
     },
@@ -226,7 +226,7 @@ window.G = {};
       maxG: 2.4, minG: -1, rollRate: 0.5, pitchRate: 0.14, yawRate: 0.08, tauRoll: 0.6, tauPitch: 0.7,
       qRef: 3200, machLimit: 0.95, ceiling: 15200, gearH: 3.4, maxRot: 0.17, sinkLimit: 4.5, spool: 0.35,
       weapons: [{ type: 'b61', count: 4 }, { type: 'mk84', count: 16 }, { type: 'mk82', count: 40 }], flares: 0,
-      cam: { dist: 70, height: 13, cockpit: [-0.6, 2.1, -6.6] },
+      cam: { dist: 70, height: 13, cockpit: [-0.6, 1.35, -7.0] },
       sound: { whine: [300, 900, 0.025, 'sine'], roar: [380, 0.5], rumble: [90, 0.8], ab: 0 },
       stats: 'Mach 0.95 · 16 × B61/B83 · 4 × F118-GE-100'
     }
@@ -239,7 +239,7 @@ window.G = {};
       maxG: 3.2, minG: -1, rollRate: 1.5, pitchRate: 0.34, yawRate: 0.12, tauRoll: 0.3, tauPitch: 0.4,
       qRef: 6000, machLimit: 3.3, ceiling: 26000, gearH: 2.5, maxRot: 0.2, sinkLimit: 5, spool: 0.4,
       weapons: [], flares: 24,
-      cam: { dist: 52, height: 9, cockpit: [0, 1.05, -10.9] },
+      cam: { dist: 52, height: 9, cockpit: [0, 0.9, -11.0] },
       sound: { whine: [400, 1500, 0.03, 'sawtooth'], roar: [620, 0.7], rumble: [100, 0.9], ab: 1.5 },
       stats: 'Mach 3.3 · 85,000 ft · unarmed · 2 × J58 turbo-ramjets'
     }
