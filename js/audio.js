@@ -105,6 +105,11 @@
       this._burst(t, 1.6 + scale * 0.5 + far * 2, 320 * (1 - far * 0.5), vol * 1.4);
       this._tone(t, 0.7, 85, 30, vol);
     }
+    glass(dist, scale) { // panes bursting, then a long rain of pieces hitting the street
+      if (!this.ctx) return; const t = this.ctx.currentTime + dist / 343, vol = clamp(scale * 110 / (dist + 90), 0, 0.9); if (vol < 0.02) return;
+      this._burst(t + 0.03, 0.4, 6500, vol, this.white, 1.2); this._burst(t + 0.1, 1.3, 5200, vol * 0.45, this.white, 2);
+      for (let i = 0; i < 16; i++) { const d = 0.12 + Math.random() * Math.random() * 3.6, f = 2300 + Math.random() * 4200; this._tone(t + d, 0.05 + Math.random() * 0.12, f, f * 0.97, vol * 0.09 * (1 - d / 5), 'triangle'); }
+    }
     megaBlast(dist) {
       if (!this.ctx) return;
       const t = this.ctx.currentTime + dist / 343, vol = clamp(30000 / (dist + 6000), 0.5, 2.5);
