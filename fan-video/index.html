@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>كيف اخترعنا المروحة؟</title>
+<style>
+@font-face{font-family:Baloo;font-weight:700;src:url(lib/baloo-bhaijaan-2-arabic-700-normal.woff2);unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Baloo;font-weight:800;src:url(lib/baloo-bhaijaan-2-arabic-800-normal.woff2);unicode-range:U+0600-06FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Baloo;font-weight:700;src:url(lib/baloo-bhaijaan-2-latin-700-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Baloo;font-weight:800;src:url(lib/baloo-bhaijaan-2-latin-800-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+*{margin:0;box-sizing:border-box}
+html,body{background:#17122b;height:100%;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;font-family:Baloo,sans-serif}
+#stage>svg{position:absolute;inset:0;direction:ltr}
+.cap{position:absolute;top:44px;left:0;right:0;text-align:center;color:#fff;font-weight:800;font-size:96px;line-height:1.35}
+.cap span{display:inline-block;opacity:0;margin:0 .13em;will-change:transform}
+.cap .k{color:#ffe04a}
+.cap.big{top:52px;font-size:128px}
+text{font-family:Baloo,sans-serif;font-weight:700}
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg><div id="caps"></div></div>
+<script src="lib/anime.umd.min.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
