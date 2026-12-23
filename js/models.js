@@ -2,7 +2,7 @@
 // Nose points to -Z, up +Y, right wing +X. Units: metres.
 (function () {
   'use strict';
-  const T = THREE, clamp = G.clamp, V3 = T.Vector3, sstep = G.smoothstep;
+  const T = THREE, clamp = G.clamp, V3 = T.Vector3, YA = new V3(0, 1, 0), sstep = G.smoothstep;
   const K = G.AF, M = K.M, { std, box, cyl, blob, fus, at, both, limb } = K, builders = K.builders;
 
   // ---------- paint: colours, camouflage patterns, finishes and canopy tints
@@ -215,9 +215,12 @@
       case 'spoiler': return A.sp * mx;
       case 'spoilr': return Math.max(A.sp, clamp(st.roll * sd, 0, 1) * 0.6) * mx;
       case 'brake': return st.brake * mx;
+      case 'sweep': return st.sweep || 0;
     }
     return 0;
   }
+  // where a surface settles for a given state, without the easing of the live animation
+  G.surfAngle = (s, st) => surfAngle(s, st, { lef: clamp(Math.max(st.flaps, (st.alpha - 0.05) / 0.22), 0, 1), sp: st.brake, gb: st.onGround ? st.brake : 0 });
   G.poseAircraft = function (m, st, dt) {
     st = st || REST;
     const ud = m.userData, A = ud.anim || (ud.anim = { ext: st.onGround ? 0 : 1, extV: 0, gk: st.onGround ? 1 : 0, dip: 0, spin: 0, spinW: 0, lef: 0, sp: 0, gb: 0, dy: 0 });
@@ -268,12 +271,26 @@
     return A;
   };
 
+  // Swing wings: hang everything outboard of the glove (panel, flaps, insignia, tip light) on a pivot at each wing root.
+  // info.swing: { x, z: the pivot, out: parts that reach further out than this belong to the wing, min, max, zero: leading-edge sweep in degrees (zero = as modelled) }
+  function swingWings(m, w) {
+    const ud = m.userData, bb = new T.Box3(); m.updateMatrixWorld(true); ud.swing = w;
+    const parts = m.children.filter((c) => c !== ud.core && c !== ud.gear).map((c) => { bb.setFromObject(c); return [c, bb.max.x > w.out && bb.min.x > 0 ? 1 : bb.min.x < -w.out && bb.max.x < 0 ? -1 : 0]; });
+    [1, -1].forEach((side) => {
+      const pv = new T.Group(); pv.position.set(side * w.x, 0, w.z); m.add(pv);
+      parts.forEach((q) => { if (q[1] === side) { q[0].position.sub(pv.position); pv.add(q[0]); } });
+      ud.surf.forEach((s) => { for (let o = s.pivot; o; o = o.parent) if (o === pv) { s.inSwing = true; break; } });
+      ud.surf.push({ kind: 'sweep', max: 1, pivot: pv, axis: YA, sgn: -side, side });
+    });
+  }
+
   // Merge everything that never moves, piece by piece: wheels, the sliding and turning parts of each leg, stores, interior, airframe.
   function bake(m) {
     if (K.noBake) return; // (kept apart when checking that every piece touches its neighbours)
     const ud = m.userData, F = G.flattenModel, P = ud.cp;
     (ud.legs || []).forEach((l) => { l.wheels.forEach((w) => F(w, [])); F(l.low, l.wheels); F(l.steer, [l.low]); }); (ud.stores || []).forEach((b) => F(b, [])); (ud.nozzles || []).forEach((n) => F(n, []));
     if (P) { const mv = [P.stick, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); } mv.forEach((o) => F(o, [P.wheel])); F(ud.cockpit, mv); }
+    if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
     if (ud.fp) F(ud.fp, []); if (ud.core) F(ud.core, []);
     F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], (ud.surf || []).map((q) => q.pivot)));
   }
@@ -289,7 +306,7 @@
     if (!ud.gear) decorate(m, spec, opt, info); else { decorate(m, spec, opt, info); m.add(ud.gear); const paintDoor = new Map(); ud.gear.traverse((o) => { if (o.isMesh && !o.material.userData.noPaint) { if (!paintDoor.has(o.material)) { const q = o.material.clone(); q.userData = { noPaint: true }; if (!spec.civil) q.color.copy(ud.baseColor); paintDoor.set(o.material, q); } o.material = paintDoor.get(o.material); } }); }
     m.traverse((o) => { if (o.isMesh) o.castShadow = o.material.blending !== T.AdditiveBlending && !o.userData.noCast && nav.indexOf(o.material) < 0; });
     if (!opt.noCockpit && !spec.rocket) K.addCockpit(m, spec);
-    if (K.full) { G.poseAircraft(m, REST, 0); bake(m); }
+    if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); bake(m); }
     return m;
   };
 
