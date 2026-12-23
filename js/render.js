@@ -67,10 +67,14 @@
     float ckS(vec2 q, float z){ return step(z, texture2D(tCkS, q).r); }
     float ckA(vec2 q, float z){ return step(z, texture2D(tCkA, q).r); }`;
   const FAB = { cloth: 'ckN(vCkP * 330.0) * 0.00035 + ckN(vCkP * vec3(1100.0, 900.0, 1000.0)) * 0.00018', leather: 'ckN(vCkP * 520.0) * 0.00032 + ckN(vCkP * 1300.0) * 0.00012', skin: 'ckN(vCkP * vec3(420.0, 700.0, 420.0)) * 0.00016 + ckN(vCkP * 1500.0) * 0.00009' };
+  // The cockpit has a depth buffer to itself and is two metres deep, so it needs none of the logarithmic depth the outside world uses. Plain
+  // depth lets the graphics chip skip surfaces that are hidden behind nearer ones instead of shading them all.
+  const flat = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', ''); sh.fragmentShader = sh.fragmentShader.replace('#include <logdepthbuf_fragment>', ''); };
+  G.nearDepth = function (mat) { if (mat.userData.ck) return; mat.userData.ck = true; mat.onBeforeCompile = flat; mat.customProgramCacheKey = () => 'neardepth'; mat.needsUpdate = true; };
   G.cabinLight = function (mat) {
     if (mat.userData.ck) return; mat.userData.ck = true; const fab = mat.userData.fab;
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, CK);
+      flat(sh); Object.assign(sh.uniforms, CK);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCkP;').replace('#include <project_vertex>', '#include <project_vertex>\nvCkP = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CK_PARS)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (fab ? '\nnormal = ckBump(normal, ' + FAB[fab] + ');' : ''))
@@ -79,9 +83,9 @@
           vec3 cp = -vViewPosition + nonPerturbedNormal * 0.005; vec3 q = (mCkS * vec4(cp, 1.0)).xyz; vec2 o = uCkP.xx * 1.2; q.z -= 0.0004;
           float s = (ckS(q.xy + o * vec2(-0.4, -1.0), q.z) + ckS(q.xy + o * vec2(1.0, -0.4), q.z) + ckS(q.xy + o * vec2(0.4, 1.0), q.z) + ckS(q.xy + o * vec2(-1.0, 0.4), q.z) + ckS(q.xy, q.z)) * 0.2;
           vec3 a = (mCkA * vec4(cp, 1.0)).xyz; float r = uCkP.w, k = 0.0; a.z -= 0.002;
-          k += ckA(a.xy + r * vec2(1.0, 0.1), a.z) + ckA(a.xy + r * vec2(-0.9, 0.4), a.z) + ckA(a.xy + r * vec2(0.2, -1.0), a.z) + ckA(a.xy + r * vec2(-0.3, 0.9), a.z);
-          k += ckA(a.xy + r * vec2(0.45, 0.4), a.z) + ckA(a.xy + r * vec2(-0.5, -0.35), a.z) + ckA(a.xy + r * vec2(0.4, -0.45), a.z) + ckA(a.xy, a.z);
-          vec3 am = mix(vec3(1.14, 0.97, 0.7) * uCkP.z, vec3(2.6, 2.3, 1.78), k * 0.125) * (0.7 + 0.3 * dot(nonPerturbedNormal, uCkD)); // shade is filled by light off the walls, which is warmer than the sky
+          k += ckA(a.xy + r * vec2(0.9, 0.25), a.z) + ckA(a.xy + r * vec2(-0.75, 0.6), a.z) + ckA(a.xy + r * vec2(0.1, -0.95), a.z);
+          k += ckA(a.xy + r * vec2(0.2, 0.45), a.z) + ckA(a.xy + r * vec2(-0.4, -0.25), a.z);
+          vec3 am = mix(vec3(1.14, 0.97, 0.7) * uCkP.z, vec3(2.6, 2.3, 1.78), k * 0.2) * (0.7 + 0.3 * dot(nonPerturbedNormal, uCkD)); // shade is filled by light off the walls, which is warmer than the sky
           reflectedLight.directDiffuse *= s; reflectedLight.directSpecular *= s; reflectedLight.indirectDiffuse *= am; reflectedLight.indirectSpecular *= am;
         }`);
     };
@@ -91,7 +95,7 @@
     constructor(renderer) {
       const mk = (n) => { const dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.format = T.DepthFormat; dt.minFilter = dt.magFilter = T.NearestFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); };
       this.r = renderer; this.a = mk(1024); this.b = mk(512); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.5, 6); this.cam.layers.set(3); this.s = new T.Scene(); this.s.matrixWorldAutoUpdate = false;
-      this.s.overrideMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); this.m = new T.Matrix4(); this.c = new T.Vector3(); this.f = new T.Vector3(); this.d = new T.Vector3(); CK.tCkS.value = this.a.depthTexture; CK.tCkA.value = this.b.depthTexture;
+      this.s.overrideMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); G.nearDepth(this.s.overrideMaterial); this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); this.m = new T.Matrix4(); this.c = new T.Vector3(); this.f = new T.Vector3(); this.d = new T.Vector3(); CK.tCkS.value = this.a.depthTexture; CK.tCkA.value = this.b.depthTexture;
     }
     draw(rt, dir, out, view, keep) {
       const c = this.cam; c.position.copy(this.c).addScaledVector(dir, 3); c.up.copy(this.f); if (Math.abs(this.f.dot(dir)) > 0.95) c.up.set(0, 1, 0); c.lookAt(this.c); c.updateMatrixWorld(); c.updateProjectionMatrix();

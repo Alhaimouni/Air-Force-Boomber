@@ -146,13 +146,10 @@
 
   // ---------- canopy glass seen from the inside
   const GVS = `#include <common>
-    #include <logdepthbuf_pars_vertex>
     varying vec3 vN; varying vec3 vV; varying vec3 vP;
     void main(){ vP = position; vec4 mv = modelViewMatrix*vec4(position,1.0); vV = -mv.xyz; vN = normalMatrix*normal; gl_Position = projectionMatrix*mv;
-      #include <logdepthbuf_vertex>
     }`;
   const GFS = `#include <common>
-    #include <logdepthbuf_pars_fragment>
     uniform vec3 tint; uniform vec3 sunV; uniform float haze; uniform vec3 wet; varying vec3 vN; varying vec3 vV; varying vec3 vP;
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     // hair-fine polishing scratches: short arcs that only show where the sun catches them
@@ -161,7 +158,6 @@
     float beads(vec2 p, float n){ p.y *= mix(1.0, 0.3, wet.z); p.y -= wet.y * wet.z * (1.5 + 2.0 * hsh(vec2(floor(p.x), 3.0))) * 6.0; vec2 c = floor(p); float h = hsh(c + n), t = fract(h * 9.0 + wet.y * mix(0.25, 1.2, h)); vec2 q = fract(p) - 0.5 - (vec2(hsh(c + 1.3), hsh(c + 4.1)) - 0.5) * 0.6;
       float r = 0.07 + 0.13 * hsh(c + 8.8); return step(h, wet.x * 0.75) * (smoothstep(r, r * 0.6, length(q)) * (0.35 + 0.65 * smoothstep(-r, r, q.x + q.y))) * (1.0 - t); }
     void main(){
-      #include <logdepthbuf_fragment>
       vec3 n = normalize(vN), v = normalize(vV); if (dot(n, v) < 0.0) n = -n;
       float f = pow(1.0 - dot(n, v), 3.0), sd = max(dot(-v, sunV), 0.0);
       float glint = pow(max(dot(reflect(-v, n), sunV), 0.0), 90.0), glare = pow(sd, 14.0);
@@ -297,7 +293,9 @@
       const glass = new T.Mesh(new T.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), gm); glass.scale.set(0.5, 0.66, 1.62); put(glass, 0, -0.275, -0.12);
       put(rbox(0.022, 0.05, 0.05, 0.008, trim), 0.462, -0.335, 0.12); put(rbox(0.018, 0.018, 0.12, 0.006, yel), 0.444, -0.335, 0.07);                                                         // canopy jettison handle
     }
-    c.traverse((o) => { o.layers.set(1); if (!o.isMesh) return; o.castShadow = false; const m = o.material; if (!m.transparent) o.layers.enable(3); if (m.isMeshStandardMaterial && !m.transparent) G.cabinLight(m); });
+    c.traverse((o) => { o.layers.set(1); if (!o.isMesh) return; o.castShadow = false; const m = o.material; if (!m.transparent) o.layers.enable(3); if (m.isMeshStandardMaterial && !m.transparent) G.cabinLight(m); else if (!m.isShaderMaterial) G.nearDepth(m);
+      // drawn nearest first: hands and body, coaming, panels, then the walls behind them
+      if (!m.transparent) o.renderOrder = m.vertexColors ? -4 : m === hood ? -3 : m.map ? -2 : 0; });
     c.visible = false; model.add(c); ud.cockpit = c;
 
     // first-person exterior: the real nose ahead of the panel and the spine behind the seat, closed where the interior takes over, so the
