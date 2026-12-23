@@ -243,7 +243,7 @@
       [[-18.95, 62, 88.5], [-18.95, 91.5, 118], [-18.6, 30, 58], [-18.6, 122, 150]].forEach((q, i) => { const w = patch(hull, q[0], q[0] + (i < 2 ? 1.3 : 1.5), q[1], q[2], M.window, { lift: 0.012 }); w.userData.fpHide = true; core.add(w); });
       if (K.full) { mark(m, 1, W, 0.62, pl, 11.8, 2.4, 1.7, 1.7, decal('usaf', null, '#2c3137'), 1, { left: true }); mark(m, 0, Fp, 0.6, fl, 5.8, 18.4, 0.7, 2.6, decal('text', 'DY', '#1d2125'), 1); mark(m, 0, Fp, 0.6, fl, 5.8, 18.4, 0.7, 2.6, decal('text', 'DY', '#1d2125'), -1); markBody(m, hull, -14.6, 12, 1.6, 30, decal('usaf', null, '#2c3137')); }
       m.userData.engines = eng.map((e) => [e[0], e[1], e[2] + 0.55]); K.flames(m, m.userData.engines, 0.55, 8);
-      return { m, gear: { nz: -14.5, mz: 2.6, tr: 1.35, rx: 1.0, r: 0.56, twin: true, main: 'aft', bogie: true } };
+      return { m, swing: { x: 4.6, z: -1.4, out: 10, min: 15, max: 67, zero: 30.5 }, gear: { nz: -14.5, mz: 2.6, tr: 1.35, rx: 1.0, r: 0.56, twin: true, main: 'aft', bogie: true } };
     },
     tu160(s) {
       const { m, core } = begin(), b = paint(0xe7eaec, 0.36), b2 = paint(0xd3d8dc, 0.4), rad = paint(0xbfc6cc, 0.4);
@@ -259,7 +259,7 @@
       [[-22.85, 62, 88.5], [-22.85, 91.5, 118], [-22.4, 32, 58], [-22.4, 122, 148]].forEach((q) => { const w = patch(hull, q[0], q[0] + 1.35, q[1], q[2], M.window, { lift: 0.012 }); w.userData.fpHide = true; core.add(w); });
       if (K.full) { insignia(m, 'vvs', { p: W, t: 0.78, pl, s: 15.5, z: 4.2, d: 2.2 }, { p: Fp, t: 0.7, pl: fl, s: 6.4, z: 21.8, d: 2.0 }); markBody(m, hull, -17, 10, 5.0, 24, decal('text', 'ИЛЬЯ МУРОМЕЦ', '#2b3036')); }
       m.userData.engines = eng.map((e) => [e[0], e[1], e[2] + 0.7]); K.flames(m, m.userData.engines, 0.68, 10);
-      return { m, gear: { nz: -17.2, mz: 2.6, tr: 2.35, rx: 2.0, r: 0.62, twin: true, main: 'aft', bogie: true } };
+      return { m, swing: { x: 6.9, z: -0.8, out: 12, min: 20, max: 65, zero: 31.5 }, gear: { nz: -17.2, mz: 2.6, tr: 2.35, rx: 2.0, r: 0.62, twin: true, main: 'aft', bogie: true } };
     },
     b52(s) {
       const { m, core } = begin(), b = paint(0x5d635f, 0.62), b2 = paint(0x50565a, 0.62), rad = paint(0x2f3336, 0.55);

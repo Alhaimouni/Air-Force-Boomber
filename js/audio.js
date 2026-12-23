@@ -51,6 +51,9 @@
     toggleMute() { this.muted = !this.muted; if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ctx.currentTime, 0.05); return this.muted; }
     silence() { if (!this.ctx) return; const t = this.ctx.currentTime; [this.engBus, this.wind.g, this.buffet.g, this.hiss.g, this.servo.g, this.dragN.g, this.rainN.g].forEach((g) => g.gain.setTargetAtTime(0, t, 0.15)); this.buffetLfo.gain.setTargetAtTime(0, t, 0.1); }
 
+    // the hydraulic whine on its own, for the wing test in the hangar
+    hydraulics(on) { if (!this.ctx) return; const t = this.ctx.currentTime; this.oscS.frequency.setTargetAtTime(330, t, 0.03); this.servo.g.gain.setTargetAtTime(on ? 0.018 : 0, t, 0.06); }
+
     // st: {rpm, ab, V, mach, cockpit, rear (-1..1 camera behind aircraft), active}
     update(st, dt) {
       const c = this.ctx; if (!c || !this.snd) return;

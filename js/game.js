@@ -113,28 +113,17 @@
   scene.add(sun, sun.target);
 
   // hangar scene
-  const hs = new T.Scene(); hs.background = new T.Color(0x0b0d10); hs.environment = env; hs.fog = new T.Fog(0x0b0d10, 120, 320);
-  const hcam = new T.PerspectiveCamera(42, 1, 0.5, 600);
-  (function buildHangar() {
-    const fc = document.createElement('canvas'); fc.width = fc.height = 512; const fx = fc.getContext('2d');
-    fx.fillStyle = '#3a3d41'; fx.fillRect(0, 0, 512, 512); fx.strokeStyle = '#2b2e31'; fx.lineWidth = 3; fx.strokeRect(0, 0, 512, 512);
-    for (let i = 0; i < 4000; i++) { fx.fillStyle = `rgba(${Math.random() < 0.5 ? 0 : 255},${Math.random() < 0.5 ? 0 : 255},255,0.02)`; fx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3); }
-    const ft = new T.CanvasTexture(fc); ft.wrapS = ft.wrapT = T.RepeatWrapping; ft.repeat.set(24, 24); ft.colorSpace = T.SRGBColorSpace;
-    const floor = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshStandardMaterial({ map: ft, roughness: 0.32, metalness: 0.35 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; hs.add(floor);
-    const ag = new T.CylinderGeometry(70, 70, 260, 40, 1, true, Math.PI / 2, Math.PI); ag.rotateX(Math.PI / 2);
-    hs.add(new T.Mesh(ag, new T.MeshStandardMaterial({ color: 0x4a5057, roughness: 0.7, metalness: 0.4, side: T.BackSide })));
-    for (let z = -120; z <= 120; z += 30) {
-      const rib = new T.Mesh(new T.TorusGeometry(69, 1.2, 6, 40, Math.PI), new T.MeshStandardMaterial({ color: 0x2c3035, roughness: 0.6, metalness: 0.6 })); rib.position.z = z; hs.add(rib);
-      const lamp = new T.Mesh(new T.BoxGeometry(26, 0.6, 3), new T.MeshBasicMaterial({ color: 0xfff6e0 })); lamp.position.set(0, 66, z + 15); hs.add(lamp);
-    }
-    const back = new T.Mesh(new T.PlaneGeometry(160, 80), new T.MeshStandardMaterial({ color: 0x33383d, roughness: 0.8 })); back.position.set(0, 40, -128); hs.add(back);
-    hs.add(new T.HemisphereLight(0xdfe8ff, 0x3a3833, 0.7));
-    const k = new T.DirectionalLight(0xfff4e0, 2.6); k.position.set(30, 70, 40); k.castShadow = true; k.shadow.mapSize.set(2048, 2048);
-    const kc = k.shadow.camera; kc.left = -45; kc.right = 45; kc.top = 45; kc.bottom = -45; kc.far = 200; hs.add(k);
-    const r = new T.DirectionalLight(0x9fc0ff, 1.0); r.position.set(-50, 30, -40); hs.add(r);
-  })();
-  let hModel = null, hIdx = clamp(save.last || 0, 0, G.AIRCRAFT.length - 1), hAng = 0.7, hPitch = 0.22, hDrag = false, hZoom = 1;
-  g.hView = (a, p, z) => { hAng = a; hPitch = p; hZoom = z || 1; };
+  const hangar = g.hangar = new G.Hangar(renderer, pm), hcam = hangar.cam, wing = g.wingTest = new G.WingTest(hangar);
+  let hModel = null, hIdx = clamp(save.last || 0, 0, G.AIRCRAFT.length - 1), hAng = 2.55, hPitch = 0.16, hDrag = false, hZoom = 1, hGo = null;
+  const hTgt = new V3(), hTgtTo = new V3(); let hDist = 40, hDistK = 1;
+  g.hView = (a, p, z) => { hAng = a; hPitch = p; hZoom = z || 1; hGo = null; };
+  // camera places for the wing test: where to look, from which side, and how close (as a share of the usual distance)
+  wing.onView = (v) => {
+    const s = G.AIRCRAFT[hIdx], w = s.rocket ? 0 : s.span / 2; hZoom = 1; hDistK = v === 'all' ? 1 : v === 'top' ? 1.05 : v === 'tail' ? 0.55 : 0.62; hOff.set(v === 'left' ? -w * 0.5 : v === 'right' ? w * 0.5 : 0, v === 'tail' ? s.gearH * 0.6 : 0, v === 'tail' ? s.length * 0.36 : v === 'top' || v === 'all' ? 0 : s.length * 0.08);
+    hGo = v === 'all' ? [wing.open ? 0.62 : 2.55, wing.open ? 0.42 : 0.16] : v === 'top' ? [0, 1.35] : v === 'tail' ? [0.5, 0.42] : [v === 'left' ? -0.62 : 0.62, 0.62];
+    hGo[0] = hAng + Math.atan2(Math.sin(hGo[0] - hAng), Math.cos(hGo[0] - hAng)); // the short way round
+  };
+  const hOff = new V3();
 
   function resize() {
     const W = g.W = window.innerWidth, H = g.H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -224,9 +213,9 @@
   }
   function buildHangarModel() {
     const s = G.AIRCRAFT[hIdx];
-    if (hModel) hs.remove(hModel);
-    hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } hs.add(hModel);
-    hTest = -1; g.hModel = hModel;
+    hModel = G.buildAircraft(s, { noCockpit: true, detail: true, paint: paintOf(s.id) }); hModel.position.y = s.gearH; if (s.rocket) { hModel.rotation.x = Math.PI / 2; hModel.scale.setScalar(0.8); hModel.position.y = s.gearH * 0.8; } hangar.setModel(hModel); hangar.fit(s);
+    const same = hShown === s.id; hShown = s.id; g.hModel = hModel; wing.model(hModel, s, same); $('btnTest').classList.toggle('hidden', !!s.rocket); if (s.rocket) wing.toggle(false);
+    if (!same) wing.view('all');
   }
   // paint shop: scheme, custom colours and pattern, finish, canopy tint (airliner: livery only)
   const opts = (list, sel) => list.map((o) => `<option value="${o[0]}"${String(o[0]) === String(sel) ? ' selected' : ''}>${o[1]}</option>`).join('');
@@ -247,17 +236,17 @@
   function setPaint(k, v) {
     const id = G.AIRCRAFT[hIdx].id; save.paint[id] = Object.assign({}, save.paint[id]); save.paint[id][k] = v; persist(); buildHangarModel(); paintUI();
   }
-  let hTest = -1;
+  let hShown = '';
   function toHangar() {
     g.state = 'hangar'; g.weather.off_(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
-    G.audio.silence(); $('objective').classList.add('hidden'); showHangarAircraft();
+    G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft();
   }
 
   // ---------- flight setup
   function startFlight(air, quiet) {
-    const s = g.spec = G.AIRCRAFT[hIdx];
+    const s = g.spec = G.AIRCRAFT[hIdx]; wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
     g.model = G.buildAircraft(s, { paint: paintOf(s.id) }); scene.add(g.model);
@@ -295,7 +284,7 @@
   // ---------- input
   const keys = {};
   window.addEventListener('keydown', (e) => {
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'PageUp', 'PageDown'].indexOf(e.code) >= 0) e.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'PageUp', 'PageDown'].indexOf(e.code) >= 0 && !(g.state === 'hangar' && (e.code === 'Tab' || (e.target && e.target.type === 'range')))) e.preventDefault();
     if (e.repeat) return;
     if (G.pad.setupOpen()) { if (e.code === 'Escape') $('padClose').click(); return; }
     keys[e.code] = true; press(e.code, e.target);
@@ -303,6 +292,8 @@
   // one key press, or the joystick button that stands for it
   function press(code, target) {
     if (g.state === 'hangar') {
+      if (target && target.type === 'range' && code.startsWith('Arrow')) return; // the arrows move the slider in focus
+      if (wing.open && wing.key(code)) return;
       if (code === 'ArrowLeft') $('btnPrev').click(); if (code === 'ArrowRight') $('btnNext').click(); if (code === 'Enter' && !$('btnStart').disabled && !(target && /^(SELECT|BUTTON|INPUT|SUMMARY)$/.test(target.tagName))) $('btnStart').click();
       const mi = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (mi >= 0) setMode(MODES[mi]);
       return;
@@ -330,6 +321,7 @@
     if (!$('settings').classList.contains('hidden')) { if (what === 'back') $('btnSettingsClose').click(); return; }
     if (g.state === 'hangar') {
       if (what === 'left') $('btnPrev').click(); else if (what === 'right') $('btnNext').click();
+      else if (wing.open) { if (what === 'back') wing.toggle(false); }
       else if (what === 'ok') { if (!$('btnStart').disabled) $('btnStart').click(); }
       else if (what !== 'back') setMode(MODES[(MODES.indexOf(save.mode) + (what === 'down' ? 1 : MODES.length - 1)) % MODES.length]);
     } else if (!$('summary').classList.contains('hidden')) { if (what === 'ok') $('btnAgain').click(); else if (what === 'back') toHangar(); } else if (g.state === 'pause' && (what === 'ok' || what === 'back')) resume();
@@ -350,21 +342,21 @@
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   let mouseDown = false;
   hudC.addEventListener('mousedown', (e) => {
-    if (g.state === 'hangar') { hDrag = true; return; }
+    if (g.state === 'hangar') { if (e.button === 0 && wing.down(e)) return; hDrag = true; hGo = null; return; }
     if (e.button === 2) { g.camYaw = 0; g.camPitch = 0; return; }
     mouseDown = true; if (g.state === 'fly' && !document.pointerLockElement && hudC.requestPointerLock) { try { const p = hudC.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* ignore */ } }
   });
-  window.addEventListener('mouseup', () => { mouseDown = false; hDrag = false; });
+  window.addEventListener('mouseup', () => { mouseDown = false; hDrag = false; wing.up(); });
   hudC.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('mousemove', (e) => {
-    if (g.state === 'hangar') { if (hDrag) { hAng -= e.movementX * 0.006; hPitch = clamp(hPitch + e.movementY * 0.004, -0.12, 1.1); } return; }
+    if (g.state === 'hangar') { if (hDrag) { hAng -= e.movementX * 0.006; hPitch = clamp(hPitch + e.movementY * 0.004, -0.1, 1.45); } else wing.move(e); return; }
     if (g.state !== 'fly' && g.state !== 'dead') return;
     if (document.pointerLockElement === hudC || mouseDown) {
       g.camYaw -= e.movementX * 0.0032; g.camPitch = clamp(g.camPitch - e.movementY * 0.0032, -1.45, 1.45);
       if (g.view === 1) g.camYaw = clamp(g.camYaw, -2.7, 2.7);
     }
   });
-  window.addEventListener('wheel', (e) => { if (g.state === 'hangar') { if (!e.target.closest || !e.target.closest('.card')) hZoom = clamp(hZoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.5); return; } g.zoom = clamp((g.zoom || 1) * (e.deltaY > 0 ? 1.12 : 0.89), 0.45, 4); }, { passive: true });
+  window.addEventListener('wheel', (e) => { if (g.state === 'hangar') { if (!e.target.closest || !e.target.closest('.card, .panel')) hZoom = clamp(hZoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.5); return; } g.zoom = clamp((g.zoom || 1) * (e.deltaY > 0 ? 1.12 : 0.89), 0.45, 4); }, { passive: true });
   function resume() { g.state = 'fly'; $('pause').classList.add('hidden'); }
 
   $('btnPrev').onclick = () => { hIdx = (hIdx + G.AIRCRAFT.length - 1) % G.AIRCRAFT.length; showHangarAircraft(); };
@@ -374,7 +366,7 @@
   $('pPat').onchange = (e) => setPaint('pat', e.target.value);
   $('pC1').onchange = (e) => setPaint('c1', e.target.value); $('pC2').onchange = (e) => setPaint('c2', e.target.value);
   $('pFinish').onchange = (e) => setPaint('finish', e.target.value); $('pGlass').onchange = (e) => setPaint('glass', e.target.value);
-  $('btnTest').onclick = () => { hTest = 0; };
+  $('btnTest').onclick = $('wtClose').onclick = () => wing.toggle(!wing.open);
   $('sandbox').onchange = (e) => { save.sandbox = e.target.checked; persist(); showHangarAircraft(); };
   $('defence').onchange = (e) => { save.defence = e.target.checked; persist(); modeUI(); };
   $('startAp').innerHTML = G.AIRPORTS.map((a, i) => `<option value="${i}">${a.name}</option>`).join('') + `<option value="${G.AIRPORTS.length}">${G.CARRIER.name} (at sea)</option>`;
@@ -1204,7 +1196,6 @@
       camera.layers.set(0); renderer.shadowMap.autoUpdate = true; renderer.autoClear = true;
     }
   }
-  const hPose = { gear: 1, flaps: 0, brake: 0, pitch: 0, roll: 0, yaw: 0, alpha: 0, onGround: true, V: 0, rpm: 0, ab: 0, throttle: 0, steer: 0, decel: 0, bump: 0, brakeTemp: 15, gearTarget: 1, flapsTarget: 0, nz: 0.2 };
   let last = performance.now(), fpsN = 0, fpsT = performance.now(), navT = 0;
   function setAutoLvl(l) { auto.lvl = l; auto.low = auto.ok = 0; auto.wait = 2.5; gfx.autoLvl = l; saveGfx(); applyGfx(); if (!$('settings').classList.contains('hidden')) syncGfxUI(); }
   // Auto quality controller, run once a frame with the real time since the last one
@@ -1242,18 +1233,10 @@
     navT += dt; const nt = navT % 1.3; // navigation lights: strobe flashes, beacon pulses
     G.navMats.white.visible = nt < 0.07 || (nt > 0.18 && nt < 0.25); G.navMats.beacon.visible = (navT % 1.0) < 0.5;
     if (g.state === 'hangar') {
-      if (!hDrag) hAng += dt * 0.12;
-      const s = G.AIRCRAFT[hIdx], d = (Math.max(s.span, s.length) * 1.25 + 14) * hZoom;
-      hcam.position.set(Math.sin(hAng) * Math.cos(hPitch) * d, s.gearH + 1 + Math.sin(hPitch) * d, Math.cos(hAng) * Math.cos(hPitch) * d);
-      hcam.lookAt(0, s.gearH * 0.8, 0);
-      if (hTest >= 0 && hModel && !s.rocket) { // control-surface test: flaps, air brakes, then a full stick and rudder sweep
-        hTest += dt; const t = hTest, w = (a, b) => G.smoothstep(a, a + 1.2, t) * (1 - G.smoothstep(b, b + 1.2, t));
-        hPose.flaps = w(0.2, 9.5); hPose.brake = w(2, 4.5); hPose.pitch = Math.sin(clamp(t - 5, 0, 3) * 2.094) * (t > 5 && t < 8 ? 1 : 0); hPose.roll = Math.sin(clamp(t - 6.5, 0, 3) * 2.094) * (t > 6.5 && t < 9.5 ? 1 : 0); hPose.yaw = hPose.roll; hPose.steer = hPose.yaw;
-        hPose.rpm = w(1, 9) * 0.9; hPose.ab = w(3.5, 6.5);
-        G.poseAircraft(hModel, hPose, dt); (hModel.userData.flames || []).forEach((fl) => { fl.visible = hPose.ab > 0.03; fl.scale.set(1, 1, Math.max(0.05, hPose.ab * (0.85 + Math.random() * 0.3))); });
-        if (t > 11.5) hTest = -1;
-      }
-      renderer.render(hs, hcam);
+      const s = G.AIRCRAFT[hIdx], e = 1 - Math.exp(-dt * 5);
+      if (hGo) { hAng += (hGo[0] - hAng) * e; hPitch += (hGo[1] - hPitch) * e; if (Math.abs(hGo[0] - hAng) < 0.004) hGo = null; } else if (!hDrag && !wing.open) hAng += dt * 0.09;
+      hTgtTo.set(hOff.x, s.gearH * (s.rocket ? 0.9 : 1.05) + hOff.y, hOff.z); hTgt.lerp(hTgtTo, e); hDist += ((Math.max(s.span, s.length) * (s.length > 26 ? 1.24 : 1.1) + 7) * hZoom * hDistK - hDist) * Math.min(1, e * 1.6);
+      hangar.look(hTgt, hAng, hPitch, hDist); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
     } else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); }
     else if (g.state === 'pause') { if (now - pauseR > 250) { pauseR = now; renderWorld(); } } // nothing moves while paused: redraw four times a second, not sixty
   }
