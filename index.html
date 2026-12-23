@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=30">
+<link rel="stylesheet" href="css/style.css?v=31">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -86,6 +86,7 @@
     <div class="extras">
       <label class="sand"><input type="checkbox" id="sandbox"> Sandbox: unlock every aircraft</label>
       <button id="btnSettings" class="link">Graphics settings</button>
+      <button id="btnPad" class="link">Joystick setup</button>
       <button id="btnResetCity" class="link">Rebuild the cities</button>
     </div>
   </section>
@@ -106,11 +107,13 @@
     <tr><td>Mouse</td><td>Look around (click to capture) · wheel zoom · right-click recentre</td></tr>
     <tr><td>V</td><td>Cockpit / external view</td></tr>
     <tr><td>N · M · P · R · H</td><td>Map range (6 / 12 / 30 / 60 km) · mute · pause · restart · this help</td></tr>
+    <tr><td>Joystick</td><td>Stick fly · twist rudder · lever throttle · trigger bomb</td></tr>
+    <tr><td>Gamepad</td><td>Left stick fly · right stick look · RT / LT throttle · A bomb · the rest is in Joystick setup</td></tr>
   </table>
   <p>Take-off: flaps down, full throttle, pull back gently at rotation speed, then gear up (G) and flaps up (F). Landing: slow below the gear and flap limits, gear down, flaps full, hold B after touchdown.</p>
 </div>
 
-<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnSettings2">Graphics settings</button><button id="btnHangar">Return to hangar</button></div></div>
+<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><p id="pauseNote" class="hidden"></p><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnSettings2">Graphics settings</button><button id="btnPad2">Joystick setup</button><button id="btnHangar">Return to hangar</button></div></div>
 <div id="summary" class="overlay hidden"><div class="box"><h2 id="sumTitle"></h2><p id="sumText"></p><button id="btnAgain" class="primary">Fly again</button><button id="btnSumHangar">Hangar</button></div></div>
 
 <div id="settings" class="overlay hidden"><div class="box wide">
@@ -133,20 +136,34 @@
   <button id="btnSettingsClose">Close</button>
 </div></div>
 
-<script src="lib/three.min.js?v=30"></script>
-<script src="js/data.js?v=30"></script>
-<script src="js/physics.js?v=30"></script>
-<script src="js/airframe.js?v=30"></script>
-<script src="js/fleet.js?v=30"></script>
-<script src="js/cockpit.js?v=30"></script>
-<script src="js/models.js?v=30"></script>
-<script src="js/render.js?v=30"></script>
-<script src="js/world.js?v=30"></script>
-<script src="js/city.js?v=30"></script>
-<script src="js/shatter.js?v=30"></script>
-<script src="js/effects.js?v=30"></script>
-<script src="js/audio.js?v=30"></script>
-<script src="js/hud.js?v=30"></script>
-<script src="js/game.js?v=30"></script>
+<div id="padSetup" class="overlay hidden"><div class="box wide">
+  <h2>Joystick setup</h2>
+  <p id="padNone">No joystick or gamepad found. Plug it in, then press any button on it. The browser hides it until you do.</p>
+  <div id="padBody">
+    <div class="row"><label for="padDev">Device</label><select id="padDev"></select></div>
+    <p class="padHint">To change a control, click its button here, then move that axis or press that button on the joystick.</p>
+    <h3>Flight controls</h3><div id="padAxes"></div>
+    <h3>Buttons</h3><div id="padBtns"></div>
+    <button id="padReset">Reset this device to defaults</button>
+  </div>
+  <button id="padClose" class="primary">Done</button>
+</div></div>
+
+<script src="lib/three.min.js?v=31"></script>
+<script src="js/data.js?v=31"></script>
+<script src="js/physics.js?v=31"></script>
+<script src="js/airframe.js?v=31"></script>
+<script src="js/fleet.js?v=31"></script>
+<script src="js/cockpit.js?v=31"></script>
+<script src="js/models.js?v=31"></script>
+<script src="js/render.js?v=31"></script>
+<script src="js/world.js?v=31"></script>
+<script src="js/city.js?v=31"></script>
+<script src="js/shatter.js?v=31"></script>
+<script src="js/effects.js?v=31"></script>
+<script src="js/audio.js?v=31"></script>
+<script src="js/hud.js?v=31"></script>
+<script src="js/joystick.js?v=31"></script>
+<script src="js/game.js?v=31"></script>
 </body>
 </html>
