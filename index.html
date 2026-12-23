@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=45">
-<link rel="stylesheet" href="css/story.css?v=45">
+<link rel="stylesheet" href="css/style.css?v=46">
+<link rel="stylesheet" href="css/story.css?v=46">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -61,7 +61,7 @@
       <label class="sand sel">Approach <select id="lDist"><option value="9000">Long final — 9 km</option><option value="5000">Short final — 5 km</option></select></label>
     </div>
     <label class="sand sel" id="rowWx" title="Random can be clear, rain, storms or fog, each over part of the map. Your choice is for the next flight and cannot be changed once you start">Weather <select id="weather"></select></label>
-    <label class="sand sel" id="rowTod" title="The clock runs while you fly, from sunrise through sunset into night">Time of day <select id="tod"></select></label>
+    <label class="sand sel" id="rowTod" title="Chosen before the flight. The clock then runs by itself while you fly, from sunrise through sunset into night">Time of day <select id="tod"></select></label>
     <label class="sand sel" id="rowDay" title="How long a full day and night takes">Day and night last <select id="dayLen"></select></label>
     <div class="brief" id="mBrief"></div>
     <div class="best" id="modeBest"></div>
@@ -128,7 +128,6 @@
     <tr><td>Mouse</td><td>Look around (click to capture) · wheel zoom · right-click recentre</td></tr>
     <tr><td>V</td><td>Cockpit view (markers and flight data) / outside view (missile warnings only)</td></tr>
     <tr><td>J</td><td>Cockpit view: show or hide the map and flight data overlay</td></tr>
-    <tr><td>K</td><td>Skip to the next part of the day (sunrise, morning, midday, sunset, night)</td></tr>
     <tr><td>N · M · P · R · H</td><td>Cockpit map range (6 / 12 / 30 / 60 km) · mute · pause · restart · this help</td></tr>
     <tr><td>Joystick</td><td>Stick fly · twist rudder · lever throttle · trigger bomb</td></tr>
     <tr><td>Gamepad</td><td>Left stick fly · right stick look · RT / LT throttle · A bomb · the rest is in Joystick setup</td></tr>
@@ -172,30 +171,30 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=45"></script>
-<script src="js/data.js?v=45"></script>
-<script src="js/physics.js?v=45"></script>
-<script src="js/weather.js?v=45"></script>
-<script src="js/sky.js?v=45"></script>
-<script src="js/airframe.js?v=45"></script>
-<script src="js/fleet.js?v=45"></script>
-<script src="js/pilot.js?v=45"></script>
-<script src="js/cockpit.js?v=45"></script>
-<script src="js/models.js?v=45"></script>
-<script src="js/render.js?v=45"></script>
-<script src="js/hangar.js?v=45"></script>
-<script src="js/terrain.js?v=45"></script>
-<script src="js/world.js?v=45"></script>
-<script src="js/city.js?v=45"></script>
-<script src="js/devhouse.js?v=45"></script>
-<script src="js/shatter.js?v=45"></script>
-<script src="js/effects.js?v=45"></script>
-<script src="js/audio.js?v=45"></script>
-<script src="js/hud.js?v=45"></script>
-<script src="js/joystick.js?v=45"></script>
-<script src="js/cinema.js?v=45"></script>
-<script src="js/storydata.js?v=45"></script>
-<script src="js/story.js?v=45"></script>
-<script src="js/game.js?v=45"></script>
+<script src="lib/three.min.js?v=46"></script>
+<script src="js/data.js?v=46"></script>
+<script src="js/physics.js?v=46"></script>
+<script src="js/weather.js?v=46"></script>
+<script src="js/sky.js?v=46"></script>
+<script src="js/airframe.js?v=46"></script>
+<script src="js/fleet.js?v=46"></script>
+<script src="js/pilot.js?v=46"></script>
+<script src="js/cockpit.js?v=46"></script>
+<script src="js/models.js?v=46"></script>
+<script src="js/render.js?v=46"></script>
+<script src="js/hangar.js?v=46"></script>
+<script src="js/terrain.js?v=46"></script>
+<script src="js/world.js?v=46"></script>
+<script src="js/city.js?v=46"></script>
+<script src="js/devhouse.js?v=46"></script>
+<script src="js/shatter.js?v=46"></script>
+<script src="js/effects.js?v=46"></script>
+<script src="js/audio.js?v=46"></script>
+<script src="js/hud.js?v=46"></script>
+<script src="js/joystick.js?v=46"></script>
+<script src="js/cinema.js?v=46"></script>
+<script src="js/storydata.js?v=46"></script>
+<script src="js/story.js?v=46"></script>
+<script src="js/game.js?v=46"></script>
 </body>
 </html>

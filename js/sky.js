@@ -51,13 +51,13 @@
   const U = { tLut: { value: lut }, uDay: { value: 1 }, uSunC: { value: new V3(1, 1, 1) }, uSunD: { value: new V3().copy(SUN) }, uNight: { value: new V3() }, uCir: { value: new V3(1, 1, 1) }, uFogA: { value: new T.Color().setRGB(HAZE[0], HAZE[1], HAZE[2]) }, uFogB: { value: new V3() }, uFogC: { value: new V3() }, uSee: { value: 1 }, uIn: { value: 0 }, uMoonD: { value: new V3(0, -1, 0) }, uMoonL: { value: 0 }, uFogD: { value: new T.Color().setRGB(HAZE[0], HAZE[1], HAZE[2]) } };
 
   const Sky = G.Sky = {
-    U, hours: 9, rate: 1 / 60, ff: 0, sun: new V3().copy(SUN), moon: new V3(0, -1, 0), el: 40, day: 1, night: 0, seeSun: 1, seeMoon: 1, inside: 0, level: 1, lutEl: 99,
+    U, hours: 9, rate: 1 / 60, sun: new V3().copy(SUN), moon: new V3(0, -1, 0), el: 40, day: 1, night: 0, seeSun: 1, seeMoon: 1, inside: 0, level: 1, lutEl: 99,
     amb: [1, 1, 1], light: [1, 1, 1], haze: [0, 0, 0], avg: DAY.slice(), PHASES: [['sunrise', 'Sunrise', 5.55], ['morning', 'Morning', 9], ['noon', 'Midday', 12.5], ['sunset', 'Sunset', 17.75], ['night', 'Night', 21.5]],
     trans,
 
     // work out the whole sky for the present hour. cam: the camera; W: the weather; dt: seconds since the last frame
     update(dt, cam, W, fx, rocket, post) {
-      if (this.ff > 0) { const st = Math.min(this.ff, dt * 2.6); this.hours += st; this.ff -= st; } else this.hours += dt * this.rate;
+      this.hours += dt * this.rate;
       const Hs = (this.hours % 24 - 12) * 15 * RAD, day = Math.floor((this.hours + 12) / 24), sd = place(Hs, SUN_DEC, this.sun), el = this.el = Math.asin(clamp(sd.y, -1, 1)) / RAD, dw = this.day = smoothstep(7, 24, el);
       const phase = (130 + (day * 12.2) % 100) * RAD, mra = SUN_RA + phase, md = place(Hs - phase, 23.4 * RAD * Math.sin(mra), this.moon), mel = Math.asin(clamp(md.y, -1, 1)) / RAD, full = (1 - Math.cos(phase)) / 2;
       if (rocket) md.copy(G.MOON.pos).normalize(); // the one that can be flown to stays where it is
@@ -110,9 +110,7 @@
       for (let i = 0; i < LU * LV; i++) { for (let n = 0; n < 3; n++) lutA[i * 4 + n] = half(soft(raw[i * 3 + n] * k)); lutA[i * 4 + 3] = half(1); } lut.needsUpdate = true;
       const F = this.f0 || (this.f0 = [[], [], []]), row = 3; [[0, 9], [17, 22], [31, 39]].forEach((c, i) => { for (let n = 0; n < 3; n++) { let q = 0; for (let x = c[0]; x <= c[1]; x++) q += soft(raw[(row * LU + x) * 3 + n] * k); F[i][n] = q / (c[1] - c[0] + 1) * (i ? 1 : 0.85); } }); // the haze takes the colour of the sky just above the horizon
     },
-    text() { const h = ((this.hours % 24) + 24) % 24, m = Math.floor(h * 60), e = this.el, am = h < 12; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + '  ' + (e > 9 ? (h < 11 ? 'Morning' : h < 14 ? 'Midday' : 'Afternoon') : e > -0.8 ? (am ? 'Sunrise' : 'Sunset') : e > -9 ? (am ? 'Dawn' : 'Dusk') : 'Night'); },
-    // run the clock forward quickly to the next part of the day
-    skip() { const h = (this.hours + this.ff) % 24; let b = null, bd = 99; this.PHASES.forEach((p) => { const d = ((p[2] - h) % 24 + 24) % 24; if (d > 0.2 && d < bd) { bd = d; b = p; } }); this.ff += bd; return b[1]; }
+    text() { const h = ((this.hours % 24) + 24) % 24, m = Math.floor(h * 60), e = this.el, am = h < 12; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + '  ' + (e > 9 ? (h < 11 ? 'Morning' : h < 14 ? 'Midday' : 'Afternoon') : e > -0.8 ? (am ? 'Sunrise' : 'Sunset') : e > -9 ? (am ? 'Dawn' : 'Dusk') : 'Night'); }
   };
   // the ground under street lamps: pools of warm light 42 m apart, an even glow from far off
   Sky.POOL = `vec3 lampPool(vec2 p){ vec2 c = (fract(p / 42.0) - 0.5) * 42.0; float w = length(fwidth(p)) / 42.0; return vec3(1.0, 0.62, 0.30) * mix(exp(-dot(c, c) / 95.0) * 2.1 + 0.09, 0.40, smoothstep(0.15, 0.8, w)) * uWx[${G.WX.S0}].y; }`;
