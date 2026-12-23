@@ -73,7 +73,7 @@
     start(fresh) {
       const n = sv.sel, c = CH[n]; if (fresh && sv.cp && sv.cp.ch === n) { sv.cp = null; persist(); } const cp = sv.cp && sv.cp.ch === n ? sv.cp : null;
       g.forceSpec = G.aircraftById(c.plane); const air = !!cp || !!c.air; if (!air) g.forceAp = c.from; if (c.toward) g.forceCity = G.CITIES.find((q) => q.name === c.toward);
-      api.startFlight(air, true); G.Sky.hours = c.time; G.Sky.rate = 1 / 300; G.Sky.ff = 0; G.Sky.lutEl = 99; $('help').classList.add('hidden'); g.helpHidden = true;
+      api.startFlight(air, true); G.Sky.hours = c.time; G.Sky.rate = 1 / 300; G.Sky.lutEl = 99; $('help').classList.add('hidden'); g.helpHidden = true;
       g.diff = api.diffFor(c.level); g.diff.cool *= 1.5; const f = g.flight; this.quietField(c.from);
       S = { n, c, i: cp ? cp.i : 0, t: cp ? cp.t || 0 : 0, alerts: cp ? cp.al || 0 : 0, bombs: cp ? cp.b || 0 : 0, hull: cp ? cp.hu || 100 : 100, soft: null, meter: 0, wing: null, v: null, props: [], reload: 0, seen: -1, said: 0 };
       if (c.relays) c.relays.forEach((q) => mast(q[0], q[1]));
@@ -245,13 +245,15 @@
 
     // ---------- marker on the head-up display
     hud(x) {
-      const m = S && S.mark; if (!m || g.landNav || g.view !== 1) return; // the outside view carries no markers
+      const m = S && S.mark; if (!m || g.landNav) return;
       const W = g.W, H = g.H, cam = g.camera, f = g.flight, d = hyp(m.x - f.pos.x, m.y - f.pos.y, m.z - f.pos.z), lab = m.n + ' ' + (d / 1000).toFixed(1) + 'km';
-      _a.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse); const front = _a.z < -0.5, ang = Math.atan2(-_a.y, _a.x); _a.applyMatrix4(cam.projectionMatrix); const px = (_a.x * 0.5 + 0.5) * W, py = (-_a.y * 0.5 + 0.5) * H;
-      x.strokeStyle = x.fillStyle = m.c; x.lineWidth = 2; x.textAlign = 'center'; x.font = '12px Consolas, monospace';
-      if (front && px > 40 && px < W - 40 && py > 40 && py < H - 40) { const s = 12 + Math.sin(performance.now() * 0.006) * 2; x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); x.stroke(); x.fillText(lab, px, py - s - 9); }
-      else { const r = Math.min(W, H) * 0.36, ax = W / 2 + Math.cos(ang) * r, ay = H / 2 + Math.sin(ang) * r; x.save(); x.translate(ax, ay); x.rotate(ang); x.beginPath(); x.moveTo(-10, -9); x.lineTo(8, 0); x.lineTo(-10, 9); x.stroke(); x.restore(); x.fillText(lab, ax, ay + 24); }
-      if (m.drop && g.impact && hyp(g.impact.x - m.x, g.impact.z - m.z) < 60 && performance.now() % 300 < 190) { x.fillStyle = '#ffc341'; x.font = 'bold 20px Consolas, monospace'; x.fillText('RELEASE', W / 2, H * 0.62); }
+      if (g.view === 1) { // the outside view has no markers in the picture, only the ring on the map
+        _a.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse); const front = _a.z < -0.5, ang = Math.atan2(-_a.y, _a.x); _a.applyMatrix4(cam.projectionMatrix); const px = (_a.x * 0.5 + 0.5) * W, py = (-_a.y * 0.5 + 0.5) * H;
+        x.strokeStyle = x.fillStyle = m.c; x.lineWidth = 2; x.textAlign = 'center'; x.font = '12px Consolas, monospace';
+        if (front && px > 40 && px < W - 40 && py > 40 && py < H - 40) { const s = 12 + Math.sin(performance.now() * 0.006) * 2; x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); x.stroke(); x.fillText(lab, px, py - s - 9); }
+        else { const r = Math.min(W, H) * 0.36, ax = W / 2 + Math.cos(ang) * r, ay = H / 2 + Math.sin(ang) * r; x.save(); x.translate(ax, ay); x.rotate(ang); x.beginPath(); x.moveTo(-10, -9); x.lineTo(8, 0); x.lineTo(-10, 9); x.stroke(); x.restore(); x.fillText(lab, ax, ay + 24); }
+        if (m.drop && g.impact && hyp(g.impact.x - m.x, g.impact.z - m.z) < 60 && performance.now() % 300 < 190) { x.fillStyle = '#ffc341'; x.font = 'bold 20px Consolas, monospace'; x.fillText('RELEASE', W / 2, H * 0.62); }
+      }
       if (g.view === 1 && !g.fullHud && g.spec.id !== 'f35') return; // the bare cockpit view has no map to put a ring on
       const R = g.mapRange, k = 88 / R, yaw = f.euler().y; let mx = (m.x - f.pos.x) * k, mz = (m.z - f.pos.z) * k; const c = Math.cos(yaw), s = Math.sin(yaw), rx = mx * c - mz * s, rz = mx * s + mz * c, l = hyp(rx, rz), q = l > 82 ? 82 / l : 1; x.strokeStyle = m.c; x.beginPath(); x.arc(108 + rx * q, H - 108 + rz * q, 6, 0, 6.283); x.stroke();
     },
