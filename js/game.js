@@ -211,7 +211,7 @@
     const bars = [['Top speed', s.machLimit / 2.35, 'Mach ' + s.machLimit], ['Thrust / weight', tw / 1.25, tw.toFixed(2)], ['Agility', s.rollRate / 4.2 * 0.6 + s.maxG / 9 * 0.4, s.maxG + ' g'],
       ['Mass', s.mass / 150000, (s.mass / 1000).toFixed(1) + ' t'], ['Wingspan', s.span / 52.4, s.span.toFixed(1) + ' m']];
     $('hBars').innerHTML = bars.map((b) => `<div class="bar"><span>${b[0]}</span><i><b style="width:${clamp(b[1], 0.03, 1) * 100}%"></b></i><em>${b[2]}</em></div>`).join('');
-    $('hWeapons').innerHTML = s.weapons.length ? s.weapons.map((w) => `<li>${w.count} × ${G.WEAPONS[w.type].name}</li>`).join('') + (s.flares ? `<li>${s.flares} × flares</li>` : '') : s.id === 'an225' ? '<li>Unarmed — 250 t of cargo; earns money by landing safely</li>' : s.id === 'sr71' ? '<li>Unarmed reconnaissance — outruns what it cannot fight</li><li>' + s.flares + ' × flares</li>' : '<li>Unarmed — earns money by landing safely</li>';
+    $('hWeapons').innerHTML = s.weapons.length ? s.weapons.map((w) => `<li>${w.count} × ${G.WEAPONS[w.type].name}</li>`).join('') + (s.flares ? `<li>${s.flares} × flares</li>` : '') : s.cargo ? `<li>Unarmed — ${s.cargo} t of cargo; earns money by landing safely</li>` : s.id === 'sr71' ? '<li>Unarmed reconnaissance — outruns what it cannot fight</li><li>' + s.flares + ' × flares</li>' : '<li>Unarmed — earns money by landing safely</li>';
     const own = owns(s.id);
     $('hPrice').textContent = own ? 'In your hangar' : 'Price ' + G.money(s.price);
     $('btnBuy').style.display = own ? 'none' : ''; $('btnBuy').disabled = save.money < s.price;
@@ -1149,7 +1149,7 @@
           const onRw = f.surface === 'paved' && G.AIRPORTS.some((a) => Math.abs(f.pos.x - a.x) < 600 && Math.abs(f.pos.z - a.z) < 1900);
           const onCv = w.onDeck(f.pos.x, f.pos.z);
           if (onCv) { earn(35000, 'Carrier landing'); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; g.cat = true; g.catFired = false; msg('Repaired and rearmed — full throttle to launch again', ''); }
-          else if (onRw) { earn(g.spec.civil ? (g.spec.id === 'an225' ? 90000 : 40000) : 12000, g.spec.id === 'an225' ? 'Cargo delivered safely' : g.spec.civil ? 'Passengers delivered safely' : 'Safe landing'); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; msg('Aircraft repaired and rearmed', ''); }
+          else if (onRw) { earn(g.spec.civil ? g.spec.landPay || 40000 : 12000, g.spec.cargo ? 'Cargo delivered safely' : g.spec.civil ? 'Passengers delivered safely' : 'Safe landing'); f.health = 100; g.ammo.forEach((a) => { a.count = a.max; }); g.flares = g.spec.flares; msg('Aircraft repaired and rearmed', ''); }
           else earn(3000, 'Off-field landing');
         }
         g.pullUp = !f.onGround && f.vel.y < -12 && f.agl / -f.vel.y < 4.5 && f.gear < 0.9;
