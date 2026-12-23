@@ -1,0 +1,39 @@
+/* story mode: film bars, subtitles, radio, quest log */
+#cine { position: fixed; inset: 0; z-index: 9; display: none; overflow: hidden; }
+body.cine #cine { display: block; }
+body.cine #topbar, body.cine #objective, body.cine #flightUI, body.cine #fps, body.cine #help, body.cine #radio, body.cine #storyPhoto { display: none !important; }
+#cine .bar { position: absolute; left: 0; right: 0; height: 11.5vh; margin: 0; background: #000; } #cine .top { top: 0; animation: barT 0.7s ease-out; } #cine .bot { bottom: 0; animation: barB 0.7s ease-out; }
+@keyframes barT { from { transform: translateY(-100%); } } @keyframes barB { from { transform: translateY(100%); } }
+#cineFade { position: absolute; inset: 0; background: #000; }
+#cineFx { position: absolute; inset: 0; opacity: 0; }
+#cine[data-look="feed"] #cineFx { opacity: 1; background: repeating-linear-gradient(rgba(0,0,0,0.26) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.7)); }
+#cine[data-look="feed"] #cineFx::after { content: "● REC   LANTERN NET   CAM 04"; position: absolute; top: 14vh; left: 4vw; font: 15px Consolas, monospace; color: #b8ffca; letter-spacing: 0.1em; }
+body.cine:has(#cine[data-look="feed"]) #gl { filter: grayscale(1) contrast(1.35) brightness(0.9) sepia(0.35) hue-rotate(65deg); }
+body.cine:has(#cine[data-look="warm"]) #gl { filter: sepia(0.28) saturate(1.25) contrast(1.04); }
+body.cine:has(#cine[data-look="cold"]) #gl { filter: saturate(0.55) contrast(1.12) brightness(0.86) hue-rotate(8deg); }
+body.cine:has(#cine[data-look="red"]) #gl { filter: grayscale(0.75) sepia(0.7) hue-rotate(-38deg) saturate(2.4) contrast(1.15) brightness(0.75); }
+#cine[data-look="glitch"] #cineFx { opacity: 1; background: repeating-linear-gradient(rgba(0,0,0,0.3) 0 2px, transparent 2px 4px), rgba(90, 0, 0, 0.25); }
+#cine.tear #cineFx { opacity: 1; background: linear-gradient(transparent calc(var(--y) - 6%), rgba(255,40,30,0.5) var(--y), rgba(40,220,255,0.35) calc(var(--y) + 2%), transparent calc(var(--y) + 7%)), repeating-linear-gradient(rgba(0,0,0,0.35) 0 2px, transparent 2px 5px); transform: translateX(var(--x)); }
+body.cine:has(#cine.tear) #gl { transform: translateX(6px) skewX(0.5deg); filter: contrast(1.6) saturate(0.4); }
+#cineCard { position: absolute; left: 7vw; bottom: 19vh; opacity: 0; text-shadow: 0 2px 14px #000; } #cineCard.on { opacity: 1; transition: opacity 0.9s; }
+#cineCard small { font-size: 15px; letter-spacing: 0.5em; color: #ffc341; text-transform: uppercase; } #cineCard h2 { margin: 4px 0 6px; font-weight: 300; font-size: clamp(30px, 5vw, 62px); letter-spacing: 0.12em; text-transform: uppercase; } #cineCard p { margin: 0; min-height: 1.3em; font: 16px Consolas, monospace; color: #d5dee6; }
+#cineCard.mega { left: 0; right: 0; bottom: 38vh; text-align: center; } #cineCard.mega h2 { white-space: nowrap; font-size: clamp(24px, 5.8vw, 104px); letter-spacing: 0.2em; margin-right: -0.2em; animation: mega 6s ease-out; } @keyframes mega { from { letter-spacing: 0.5em; filter: blur(9px); } 45% { filter: none; } }
+#cineSub { position: absolute; left: 50%; bottom: 1.6vh; transform: translateX(-50%); width: min(820px, 88vw); min-height: 8.4vh; display: flex; align-items: center; gap: 16px; opacity: 0; } #cineSub.on { opacity: 1; }
+#cineSub canvas { position: relative; inset: auto; width: 104px; height: 104px; flex: none; border: 1px solid #55606b; margin-top: -40px; } #cineSub b { font-size: 14px; letter-spacing: 0.08em; } #cineSub p { margin: 2px 0 0; font-size: 19px; line-height: 1.35; min-height: 2.7em; }
+#cineSub.narr { justify-content: center; text-align: center; } #cineSub.narr p { font-style: italic; color: #e6ecf1; }
+#cineSkip { position: absolute; top: 2.6vh; right: 24px; padding: 7px 14px; font-size: 13px; background: rgba(20, 26, 32, 0.8); color: #dbe4ec; border: 1px solid #55606b; cursor: pointer; } #cineSkip:hover { background: #28323d; }
+#cineHint { position: absolute; top: 4vh; right: 172px; font-size: 12px; color: #9aa8b5; }
+#cine.quick .bar { height: 7vh; } #cine.quick #cineHint, #cine.quick #cineSkip { display: none; }
+
+#radio { position: fixed; left: 50%; bottom: 76px; transform: translate(-50%, 16px); z-index: 5; width: min(520px, 44vw); display: flex; gap: 12px; padding: 8px; background: rgba(8, 12, 16, 0.74); border-left: 3px solid #7fc4ff; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; } #radio.on { opacity: 1; transform: translate(-50%, 0); }
+#radio canvas { position: relative; inset: auto; width: 84px; height: 84px; flex: none; } #radio b { font-size: 13px; letter-spacing: 0.06em; } #radio p { margin: 3px 0 0; font-size: 15.5px; line-height: 1.35; }
+#storyPhoto { position: fixed; right: 26px; top: 90px; z-index: 6; padding: 9px 9px 6px; background: #f2f0ea; color: #22262a; font: 13px Consolas, monospace; box-shadow: 0 10px 40px #000; transform: rotate(4deg); animation: photo 5.2s forwards; pointer-events: none; } #storyPhoto canvas { position: static; width: 300px; height: 170px; filter: grayscale(1) contrast(1.3); margin-bottom: 6px; }
+@keyframes photo { 0% { opacity: 0; transform: translateY(-30px) rotate(-6deg) scale(1.5); } 9% { opacity: 1; transform: rotate(4deg); } 88% { opacity: 1; transform: rotate(4deg); } 100% { opacity: 0; transform: translateX(60px) rotate(9deg); } }
+#objective .now { color: #fff; font-weight: 700; } #objective .ok { color: #6dff8f; } #objective .dim { color: #8fa0b0; } #objective .hint { color: #9fd0ff; } #objective .meter { height: 7px; background: #232a32; margin: 3px 0; } #objective .meter i { display: block; height: 100%; background: #6dff8f; }
+
+.mode.story { grid-column: 1 / -1; background: linear-gradient(100deg, #4a1d10, #1c2633 70%); border-color: #a5552a; padding: 12px 10px; } .mode.story b { font-size: 15.5px; } .mode.story span { margin-left: auto; color: #ffd75a; } .mode.story:hover { background: linear-gradient(100deg, #5d2614, #243142 70%); } .mode.story.on { border-color: #ff9a4a; border-left-color: #6dff8f; }
+#storyList { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+#storyList button { display: flex; gap: 8px; align-items: center; padding: 6px 8px; font-size: 13px; text-align: left; background: #161c23; color: #e8edf2; border: 1px solid #2f3944; cursor: pointer; } #storyList button:hover:not(:disabled) { background: #1f2831; } #storyList button.on { border-color: #ff9a4a; background: #33221a; } #storyList i { font: 12px Consolas, monospace; color: #7f8e9c; width: 14px; } #storyList em { margin-left: auto; font-style: normal; color: #ffd75a; letter-spacing: 0.1em; white-space: nowrap; }
+#sumStars { font-size: 40px; letter-spacing: 0.2em; color: #ffd75a; line-height: 1; } #sumStars i { font-style: normal; display: inline-block; animation: star 0.5s backwards; } #sumStars i.no { color: #3a4550; } @keyframes star { from { transform: scale(3) rotate(-60deg); opacity: 0; } }
+#quests .box { max-height: 88vh; } .quest { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; padding: 7px 0; border-bottom: 1px solid #232a32; font-size: 14px; } .quest small { grid-column: 2; color: #9aa8b5; font-size: 12.5px; } .quest em { font-style: normal; color: #ffd75a; font: 13px Consolas, monospace; } .quest.done b, .quest.done i { color: #6dff8f; } .quest i { font-style: normal; } .quest b { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { #cineCard.mega h2, #storyPhoto, #sumStars i { animation: none; } #storyPhoto { opacity: 1; } }
