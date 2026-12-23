@@ -7,7 +7,7 @@
   const g0 = 9.80665;
 
   const _vb = new V3(), _fwd = new V3(), _up = new V3(), _right = new V3(), _F = new V3(), _vhat = new V3(),
-    _lift = new V3(), _qi = new Q(), _dq = new Q(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _t = new V3();
+    _lift = new V3(), _qi = new Q(), _dq = new Q(), _va = new V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _t = new V3();
 
   class Flight {
     constructor(spec) {
@@ -22,7 +22,7 @@
       this.stalled = false; this.agl = 0; this.thrust = 0; this.health = 100; this.surface = 'paved';
       this.brakeTemp = 15; this.decel = 0; this.flapOver = false; this.gearOver = false;
       this.vfe = spec.maxG > 5 ? 330 : 260; this.vle = spec.maxG > 5 ? 300 : 270; // flap / gear limit speeds, KIAS
-      this.events = [];
+      this.events = []; this.wind = new V3(); this.gustRoll = 0; this.wet = 0; // moving air, set by the weather
     }
 
     reset(pos, heading, speed) {
@@ -65,14 +65,18 @@
 
       const atm = G.atmosphere(this.pos.y);
       _qi.copy(this.q).invert();
-      _vb.copy(this.vel).applyQuaternion(_qi);
       const V = this.vel.length();
+      let betaG = 0; // sideways slip over the ground, for the wheels
+      if (V > 3) { _vb.copy(this.vel).applyQuaternion(_qi); betaG = Math.asin(clamp(_vb.x / V, -1, 1)); }
+      // the wings only feel the air: everything aerodynamic uses the velocity relative to the wind
+      _va.copy(this.vel).sub(this.wind); const Va = _va.length();
+      _vb.copy(_va).applyQuaternion(_qi);
       const u = -_vb.z;
       let alpha = 0, beta = 0;
-      if (V > 3) { alpha = Math.atan2(-_vb.y, Math.max(u, 0.5)); beta = Math.asin(clamp(_vb.x / V, -1, 1)); }
-      const mach = V / atm.a, qbar = 0.5 * atm.rho * V * V;
+      if (Va > 3) { alpha = Math.atan2(-_vb.y, Math.max(u, 0.5)); beta = Math.asin(clamp(_vb.x / Va, -1, 1)); }
+      const mach = Va / atm.a, qbar = 0.5 * atm.rho * Va * Va;
       this.alpha = alpha; this.beta = beta; this.mach = mach; this.V = V; this.qbar = qbar;
-      this.ias = V * Math.sqrt(atm.rho / 1.225);
+      this.ias = Va * Math.sqrt(atm.rho / 1.225);
       // limit speeds: flaps blow back one notch when badly oversped (load relief), the gear only buffets
       const kias = this.ias * G.KTS;
       this.flapOver = this.flaps > 0.08 && kias > this.vfe; this.gearOver = this.gear > 0.08 && kias > this.vle;
@@ -117,8 +121,8 @@
 
       _F.set(0, -s.mass * g0, 0);
       _F.addScaledVector(_fwd, T);
-      if (V > 0.5) {
-        _vhat.copy(this.vel).multiplyScalar(1 / V);
+      if (Va > 0.5) {
+        _vhat.copy(_va).multiplyScalar(1 / Va);
         _F.addScaledVector(_vhat, -D);
         _lift.crossVectors(_right, _vhat).normalize();
         _F.addScaledVector(_lift, L);
@@ -143,7 +147,7 @@
         wx = c.pitch > 0.05 ? c.pitch * s.pitchRate * auth * 0.7 : -0.25 - 0.5 * (1 - auth);
         const steer = clamp(c.yaw + c.roll * 0.6, -1, 1);
         const vs = clamp(V / 8, 0, 1) * (0.25 + 0.75 / (1 + V / 25));
-        wy = -steer * 0.7 * vs * (0.3 + 0.7 * weightOnWheels) - 3.0 * beta * auth;
+        wy = -steer * 0.7 * vs * (0.3 + 0.7 * weightOnWheels) - (3.0 * betaG + 0.35 * (beta - betaG)) * auth; // a crosswind gently turns the nose into the wind
         wz = 0;
         this.w.set(wx, wy, 0);
       } else {
@@ -155,6 +159,7 @@
         wz = -c.roll * s.rollRate * auth * hiQ * stallAuth;
         if (this.stalled) wz += Math.sin(this.pos.y * 0.37 + this.pos.x * 0.11) * 0.5; // wing drop
         if (this.health < 50) wz += 0.12;
+        wz += this.gustRoll;
         const kp = clamp(dt / s.tauPitch, 0, 1), kr = clamp(dt / s.tauRoll, 0, 1);
         this.w.x += (wx - this.w.x) * kp; this.w.y += (wy - this.w.y) * kp; this.w.z += (wz - this.w.z) * kr;
       }
@@ -170,7 +175,7 @@
         this.surface = surf;
         if (surf === 'water') { this.crash('Ditched in the sea'); return; }
         const fade = 1 - clamp((this.brakeTemp - 520) / 700, 0, 0.45); // hot brakes fade
-        const mu = (surf === 'paved' ? 0.018 : 0.07) + this.brake * (surf === 'paved' ? 0.45 : 0.3) * fade;
+        const mu = (surf === 'paved' ? 0.018 : 0.07) + this.brake * (surf === 'paved' ? 0.45 : 0.3) * fade * (1 - 0.4 * this.wet); // a wet runway grips less
         const wow = clamp(1 - this.nz, 0, 1);
         this.decel = (V > 0.5 ? mu * g0 * wow : 0) - T / s.mass;
         this.brakeTemp += this.brake * fade * wow * V * 0.95 * dt; // kinetic energy turned into heat in the discs
@@ -224,7 +229,7 @@
           if (Math.abs(_e.z) > 0.3) return this.crash('Wing strike');
           if (_e.x < -0.14 || _e.x > 0.5) return this.crash('Bad landing attitude');
           if (slope > 6 && !deck) return this.crash('Crashed into terrain');
-          if (Math.abs(this.beta) > 0.45 && V > 30) return this.crash('Landed sideways');
+          if (Math.abs(betaG) > 0.45 && V > 30) return this.crash('Landed sideways');
           this.onGround = true;
           this.events.push({ type: 'touchdown', sink, surf });
         }
@@ -260,7 +265,7 @@
       this.onGround = true; this.body = 'earth'; this.crashed = false; this.crashReason = '';
       this.alpha = 0; this.beta = 0; this.mach = 0; this.V = 0; this.ias = 0; this.nz = 1; this.qbar = 0;
       this.stalled = false; this.agl = 0; this.thrust = 0; this.health = 100; this.surface = 'paved'; this.events = [];
-      this.moonDist = 1e9; this.gLocal = g0; this.brakeTemp = 15; this.decel = 0;
+      this.moonDist = 1e9; this.gLocal = g0; this.brakeTemp = 15; this.decel = 0; this.wind = new V3(); this.gustRoll = 0; this.wet = 0;
     }
     reset(pos) {
       this.pos.copy(pos); _e.set(Math.PI / 2, 0, 0, 'YXZ'); this.q.setFromEuler(_e);
@@ -275,7 +280,8 @@
       if (this.health < 50) this.throttle = Math.min(this.throttle, 0.6);
       const burning = this.fuel > 0 ? this.throttle : 0, mass = s.dryMass + s.fuelMass * this.fuel;
       const atm = G.atmosphere(this.pos.y), V = this.vel.length();
-      this.V = V; this.mach = V / atm.a; this.qbar = 0.5 * atm.rho * V * V; this.ias = V * Math.sqrt(atm.rho / 1.225);
+      _va.copy(this.vel).sub(this.wind); const Va = _va.length();
+      this.V = V; this.mach = Va / atm.a; this.qbar = 0.5 * atm.rho * Va * Va; this.ias = Va * Math.sqrt(atm.rho / 1.225);
       _fwd.set(0, 0, -1).applyQuaternion(this.q);
       // gravity: Earth weakens with altitude and hands over to the Moon near it
       _dm.copy(M.pos).sub(this.pos); const d = _dm.length(); _dm.multiplyScalar(1 / d); this.moonDist = d - M.r;
@@ -289,11 +295,11 @@
       this.fuel = Math.max(0, this.fuel - T / (s.isp * g0) / s.fuelMass * dt);
       this.thrust = T; this.ab = burning; this.rpm = burning; this.nz = T / (mass * g0);
       _F.addScaledVector(_fwd, T);
-      if (V > 0.5) { _vhat.copy(this.vel).multiplyScalar(1 / V); _F.addScaledVector(_vhat, -this.qbar * s.cdA); }
+      if (Va > 0.5) { _vhat.copy(_va).multiplyScalar(1 / Va); _F.addScaledVector(_vhat, -this.qbar * s.cdA); }
       // attitude: gimbal / thrusters, plus aerodynamic weathervaning while in the air
-      _qi.copy(this.q).invert(); _vb.copy(this.vel).applyQuaternion(_qi);
+      _qi.copy(this.q).invert(); _vb.copy(_va).applyQuaternion(_qi);
       let alpha = 0, beta = 0;
-      if (V > 20) { alpha = Math.atan2(-_vb.y, Math.max(-_vb.z, 0.5)); beta = Math.asin(clamp(_vb.x / V, -1, 1)); }
+      if (Va > 20) { alpha = Math.atan2(-_vb.y, Math.max(-_vb.z, 0.5)); beta = Math.asin(clamp(_vb.x / Va, -1, 1)); }
       this.alpha = alpha; this.beta = beta;
       const st = clamp(this.qbar / 9000, 0, 1) * 0.5, c = input;
       const wx = c.pitch * 0.4 - 1.4 * alpha * st, wy = -c.yaw * 0.4 - 1.4 * beta * st, wz = -c.roll * 0.7;

@@ -6,7 +6,7 @@
 
   // ---------- save
   const SAVE_KEY = 'airboomber.v1';
-  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, lWhere: 0, lDist: 9000, best: {} };
+  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', lWhere: 0, lDist: 9000, best: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.owned) save = Object.assign(save, s); } catch (e) { /* no save */ }
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
   if (!save.paint || typeof save.paint !== 'object') save.paint = {};
@@ -79,6 +79,9 @@
     const globe = new T.Mesh(geo, new T.MeshLambertMaterial({ map: tex }));
     globe.position.set(0, -R - 90, 0); globe.frustumCulled = false; scene.add(globe);
     const glow = new T.Mesh(new T.SphereGeometry(R * 1.012, 96, 72), new T.MeshBasicMaterial({ color: 0x6fb4ff, transparent: true, opacity: 0.16, side: T.BackSide, depthWrite: false, fog: false }));
+    glow.material.onBeforeCompile = (sh) => { // the glow of the air is hidden behind rain and cloud like the sky is
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <project_vertex>', '#include <project_vertex>\nvGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <opaque_fragment>', 'if (uWx[0].x > 0.5) diffuseColor.a *= 1.0 - wxPath(cameraPosition, normalize(vGw - cameraPosition) * 160000.0, 1.0).y;\n#include <opaque_fragment>'); };
     glow.position.copy(globe.position); glow.frustumCulled = false; scene.add(glow);
   })();
   (function buildMoon() {
@@ -246,7 +249,7 @@
   }
   let hTest = -1;
   function toHangar() {
-    g.state = 'hangar'; if (document.pointerLockElement) document.exitPointerLock();
+    g.state = 'hangar'; g.weather.off_(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); showHangarAircraft();
@@ -317,6 +320,7 @@
     }
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
+    if (code === 'KeyT') { const m = G.WX.MODES; save.weather = m[(m.findIndex((q) => q[0] === save.weather) + 1) % m.length][0]; persist(); msg('Weather set to ' + m.find((q) => q[0] === save.weather)[1].toLowerCase()); setWeather(save.weather); }
     if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
@@ -392,6 +396,7 @@
     document.querySelectorAll('.opts').forEach((o) => o.classList.toggle('on', o.dataset.for === md));
     $('sandbox').checked = save.sandbox;
     $('freeStart').value = save.freeStart; $('rowAp').classList.toggle('hidden', save.freeStart === 'air'); $('rowCity').classList.toggle('hidden', save.freeStart !== 'air');
+    $('weather').value = G.WX.MODES.some((q) => q[0] === save.weather) ? save.weather : 'random';
     $('defence').checked = save.defence; $('startAp').value = String(save.startAp); $('startCity').value = String(save.startCity);
     $('mCities').innerHTML = e.map((c, i) => `<option value="${i + 1}">${i + 1} ${i ? 'cities' : 'city'}</option>`).join(''); $('mCities').value = String(clamp(save.mCities, 1, e.length));
     $('mLevel').innerHTML = `<option value="0">Auto — next is level ${clamp(save.mLevel, 1, 10)}</option>` + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((l) => `<option value="${l}">Level ${l} — ${LEVEL_NAMES[l]}</option>`).join('');
@@ -425,12 +430,20 @@
   }
   document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   const bind = (id, key, num, chk) => { $(id).onchange = (e) => { save[key] = chk ? e.target.checked : num ? +e.target.value : e.target.value; persist(); modeUI(); }; };
+  $('weather').innerHTML = opts(G.WX.MODES, save.weather); bind('weather', 'weather');
   bind('freeStart', 'freeStart'); bind('mCities', 'mCities', true); bind('mLevel', 'mLevelSel', true); bind('mTarget', 'mTarget', true); bind('mAssist', 'assist', true); bind('mFlares', 'flareRefill', false, true);
   bind('rTime', 'rTime', true); bind('rCity', 'rCity', true); bind('rDef', 'rDef', false, true); bind('lWhere', 'lWhere', true); bind('lDist', 'lDist', true);
   function startGame(md) {
     if (g.state === 'hangar' && $('btnStart').disabled) return;
     g.mode = md;
     if (md === 'mission') startMission(); else if (md === 'rush') startRush(); else if (md === 'landing') startLanding(); else startFlight(save.freeStart === 'air');
+    setWeather(save.weather);
+  }
+  // new weather for this flight, placed round the action: the airport when landing, the city when attacking, otherwise the start
+  function setWeather(mode) {
+    const f = g.flight; if (!f) return; const t = g.landCh ? g.landCh.ap : g.mission ? g.mission.city : g.rush ? g.rush.city : null, at = t && (g.landCh || Math.hypot(t.x - f.pos.x, t.z - f.pos.z) < 25000) ? t : f.pos;
+    const c = g.targetCity, d = at === f.pos ? (t || (g.state === 'fly' && f.V > 60 ? { x: at.x + f.vel.x, z: at.z + f.vel.z } : c)) : g.landCh ? { x: at.x + (Math.random() < 0.5 ? -1 : 1), z: at.z - 0.3 } : { x: at.x * 2 - f.pos.x, z: at.z * 2 - f.pos.z }; // storms beside the approach, or beyond the city, not on top of the start
+    g.weather.setup(mode, at, { x: d.x - at.x || 1e-3, z: d.z - at.z || -1 }); G.fx._sortClouds(camera.position); msg('Weather: ' + g.weather.report(f.pos), '');
   }
   function restart() { startGame(g.mode || 'free'); }
   $('btnStart').onclick = () => startGame(save.mode);
@@ -1025,6 +1038,7 @@
     scene.fog.density = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000);
     sun.position.copy(f.pos).addScaledVector(G.SUN, 500); sun.target.position.copy(f.pos);
     const far = g.farShadow; if (far) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
+    g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, scene.fog.density, !!(g.post && eff().post), eff().fx);
     fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, scene.fog, clamp(g.world.groundHeight(f.pos.x, f.pos.z), G.SEA, 0));
   }
 
@@ -1091,7 +1105,8 @@
       };
       if (input.throttleDelta) J.releaseLever(); else if (J.lever !== null) f.throttle = J.lever; // the lever sets the throttle directly until a key or trigger takes over
       if (J.lookX || J.lookY) { g.camYaw -= J.lookX * 2.2 * dt; g.camPitch = clamp(g.camPitch - J.lookY * 1.6 * dt, -1.45, 1.45); if (g.view === 1) g.camYaw = clamp(g.camYaw, -2.7, 2.7); }
-      f.update(dt, input, w);
+      g.weather.update(dt, f); f.update(dt, input, w);
+      g.windshear = !f.onGround && f.agl < 500 && g.weather.shearF > 0.08;
       if (f.onGround && !f.crashed && w.onDeck(f.pos.x, f.pos.z)) {
         _fwd.set(0, 0, -1).applyQuaternion(f.q); _fwd.y = 0; _fwd.normalize();
         if (g.cat && f.throttle > 0.85) { // steam catapult
@@ -1156,14 +1171,14 @@
         if (f.stalled) G.audio.warn('stall', dt, 0); else if (g.pullUp && !g.missiles.length) G.audio.warn('pullup', dt, 0); else if (g.gearWarn && !g.missiles.length) G.audio.warn('gear', dt, 0);
       }
       predT -= dt; if (predT <= 0) { predT = 0.05; predictImpact(); }
-    } else if (g.state === 'dead') { g.deadT += dt; g.camYaw += dt * 0.15; g.impact = null; if (g.deadPart && !g.deadCam && g.deadPart.pos.y > -20) f.pos.lerp(g.deadPart.pos, 1 - Math.exp(-1.7 * dt)); } // the view follows the main piece down
+    } else if (g.state === 'dead') { g.weather.update(dt, null); g.deadT += dt; g.camYaw += dt * 0.15; g.impact = null; if (g.deadPart && !g.deadCam && g.deadPart.pos.y > -20) f.pos.lerp(g.deadPart.pos, 1 - Math.exp(-1.7 * dt)); } // the view follows the main piece down
 
     updateBombs(dt); updateThreats(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); updateMission(dt); updateRush(dt); updateLanding(dt);
     w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727); // pixels per metre against 1080p at 60°
     w.update(dt, camera.position); syncModel(dt); updateCamera(dt); fx.update(dt, camera.position);
     const cockpit = g.view === 1 && g.state === 'fly';
     _a.copy(camera.position).sub(f.pos).normalize();
-    G.audio.update({ rpm: f.rpm, ab: f.ab, V: f.V, mach: f.mach, cockpit, rear: _a.dot(_fwd.set(0, 0, 1).applyQuaternion(f.q)), active: g.state === 'fly', gearMove: g.gearMove, flapMove: g.flapMove, buffet: g.buffet, air: cockpit ? Math.max(0.5, Math.min(1, G.atmosphere(f.pos.y).rho / 0.25)) : Math.min(1, G.atmosphere(f.pos.y).rho / 0.25) }, dt);
+    G.audio.update({ rpm: f.rpm, ab: f.ab, V: f.V, mach: f.mach, cockpit, rain: g.weather.view.rain, rear: _a.dot(_fwd.set(0, 0, 1).applyQuaternion(f.q)), active: g.state === 'fly', gearMove: g.gearMove, flapMove: g.flapMove, buffet: g.buffet, air: cockpit ? Math.max(0.5, Math.min(1, G.atmosphere(f.pos.y).rho / 0.25)) : Math.min(1, G.atmosphere(f.pos.y).rho / 0.25) }, dt);
     g.audioTransonic = g.state === 'fly' ? (G.audio.ctx ? G.audio.transonic || 0 : Math.exp(-Math.pow((f.mach - 1) / 0.055, 2))) : 0;
     if (G.audio.boomed) { G.audio.boomed = false; msg('SONIC BOOM — Mach 1', 'big'); fx.shake = Math.max(fx.shake, 0.6); }
     setOp(elFlash, clamp(fx.flash, 0, 1));
@@ -1246,6 +1261,8 @@
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
     const post = new G.Post(renderer, scene, bootGfx.aa ? 4 : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene);
+    g.weather = new G.WX.Weather(scene, g.world);
+    g.weather.onHit = () => { G.fx.flash = 1; G.fx.shake = Math.max(G.fx.shake, 0.8); G.audio.explosion(20, 0.5); msg('Lightning strike — the metal skin carried it round you', 'bad'); };
     spawnTraffic(); spawnNaval(); spawnBalloons();
     scene.traverse((o) => { if (o.isLight) { o.layers.enable(1); o.layers.enable(2); } }); // the cockpit pass (layer 1) is lit by the same lights
     if (isAuto()) auto.lvl = autoStart();

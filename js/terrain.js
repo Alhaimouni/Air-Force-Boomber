@@ -181,8 +181,8 @@
     void main(){
       vec4 t = texture2D(tTree, vT); vec2 px = fwidth(vT * vec2(1024.0, 256.0)); float a = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); if (a < 0.42) discard;
       #include <logdepthbuf_fragment>
-      vec3 n = normalize(vN); float l = max(dot(n, uSun) * 0.75 + 0.25, 0.0) * cloudShade(vW.xz);
-      gl_FragColor = vec4(t.rgb * vShade * (vec3(1.02, 0.94, 0.82) * l * 1.25 + mix(vec3(0.2, 0.2, 0.16), vec3(0.36, 0.45, 0.6), n.y * 0.5 + 0.5)), 1.0);
+      vec3 n = normalize(vN); float l = max(dot(n, uSun) * 0.75 + 0.25, 0.0) * cloudShade(vW.xz), ws = uWx[0].x > 0.5 ? wxShade(vW) : 1.0; l *= ws;
+      gl_FragColor = vec4(t.rgb * vShade * (vec3(1.02, 0.94, 0.82) * l * 1.25 + mix(vec3(0.2, 0.2, 0.16), vec3(0.36, 0.45, 0.6), n.y * 0.5 + 0.5) * (0.38 + 0.62 * ws)), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>

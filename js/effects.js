@@ -27,18 +27,21 @@
   const VS = `#include <common>
     #include <logdepthbuf_pars_vertex>
     attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; uniform float ground;
-    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD;
+    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; uniform float cloud;
     void main(){ // iM: spin, seed, heat, wear
       float a = iM.x, ca = cos(a), sa = sin(a); vQ = position.xy; vRot = vec2(ca, sa); float c = floor(iM.y * 4.0);
       vT = vec2(position.x * 0.48 + 0.5 + mod(c, 2.0), position.y * 0.48 + 0.5 + floor(c * 0.5)) * 0.5;
       vC = iC; vM = vec3(iM.z, iM.w, iP.w); vec4 mv = viewMatrix * vec4(iP.xyz, 1.0); vec2 o = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * iP.w * 0.5;
       mv.xy += o; vY = iP.y + o.y * viewMatrix[1][1] - ground; vD = -mv.z; gl_Position = projectionMatrix * mv;
+      vWx = vec3(0.0); if (uWx[0].x > 0.5) { vec3 wd = iP.xyz - cameraPosition; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
+      if (cloud > 0.5 && iP.w > 1500.0) { vC.a *= smoothstep(0.3, 0.8, vD / iP.w); if (vC.a < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // storm clouds thin out as you enter them: the haze takes over
+        for (int i = 0; i < 6; i++) { if (float(i) >= uWx[0].x) break; vec4 A = uWx[1 + i * 3]; float fl = uWx[3 + i * 3].w; if (fl > 0.0) { vec2 q = (iP.xz - A.xy) / A.z; vC.rgb += vec3(0.3, 0.34, 0.44) * fl * max(0.0, 1.0 - dot(q, q) * 0.8); } } }
       #include <logdepthbuf_vertex>
     }`;
   const FS = `#include <common>
     #include <logdepthbuf_pars_fragment>
     uniform sampler2D map; uniform vec3 sunV; uniform vec3 upV; uniform vec3 fogC; uniform float fogD; uniform float cloud;
-    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD;
+    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx;
     vec3 ramp(float t){ // colour of burning gas by temperature: dull red, orange, yellow, white
       return vec3(3.4, 0.55, 0.06) * smoothstep(0.1, 0.5, t) + vec3(3.4, 1.9, 0.32) * smoothstep(0.42, 0.85, t) + vec3(5.0, 4.4, 3.0) * smoothstep(0.95, 1.75, t); }
     void main(){
@@ -51,9 +54,9 @@
       vec3 n = normalize(vec3(s, 0.75)); float l = dot(n, sunV), w = clamp(l * 0.6 + 0.4, 0.0, 1.0), sky = 0.5 + 0.5 * dot(n, upV);
       vec3 lit = vec3(1.25, 1.14, 0.98) * w * w * 1.15 + mix(vec3(0.17, 0.17, 0.18), vec3(0.34, 0.42, 0.55), sky) * mix(1.0, 1.25, cloud);
       lit += vec3(1.0, 0.9, 0.7) * pow(max(-sunV.z, 0.0), 3.0) * (1.0 - dens) * 0.6;   // thin edges light up against the sun
-      vec3 c = vC.rgb * lit * mix(1.0, 0.72 + 0.4 * t.a, 1.0 - cloud); float ff = 1.0 - exp(-vD * vD * fogD * fogD); c = mix(c, fogC, ff) * a;
-      if (heat > 0.02) { float q = heat * (0.3 + 1.05 * t.a) * (0.55 + 0.6 * t.r); c = c * (1.0 - smoothstep(0.1, 0.6, q) * 0.8) + ramp(q) * a; }
-      else if (heat < -0.5) { float core = max(0.0, 1.0 - length(vQ)); c = vC.rgb * vC.a * (core * core * 9.0 + core * 0.5); a = 0.0; }
+      vec3 c = vC.rgb * lit * mix(1.0, 0.72 + 0.4 * t.a, 1.0 - cloud); float ff = 1.0 - exp(-vD * vD * fogD * fogD); c = mix(c, fogC, ff); if (vWx.y > 0.0) c = wxMix(c, fogC, vWx, 1.0); c *= a;
+      if (heat > 0.02) { float q = heat * (0.3 + 1.05 * t.a) * (0.55 + 0.6 * t.r); c = c * (1.0 - smoothstep(0.1, 0.6, q) * 0.8) + ramp(q) * a * (1.0 - vWx.y); }
+      else if (heat < -0.5) { float core = max(0.0, 1.0 - length(vQ)); c = vC.rgb * vC.a * (1.0 - vWx.y) * (core * core * 9.0 + core * 0.5); a = 0.0; }
       gl_FragColor = vec4(c, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -114,7 +117,7 @@
       [A.iP, A.iC, A.iM].forEach((a) => { a.clearUpdateRanges(); a.addUpdateRange(0, m * 4); a.needsUpdate = true; });
     }
   }
-  const SG = { value: 0 }, SU = { sunV: { value: new T.Vector3(0, 1, 0) }, upV: { value: new T.Vector3(0, 1, 0) }, fogC: { value: new T.Color(0xa9c3dc) }, fogD: { value: 0 } };
+  const SG = { value: 0 }, SU = { sunV: { value: new T.Vector3(0, 1, 0) }, upV: { value: new T.Vector3(0, 1, 0) }, fogC: { value: new T.Color(0xa9c3dc) }, fogD: { value: 0 }, uWx: G.WX.u };
   G.spriteMat = (tex, cloud) => new T.ShaderMaterial({ uniforms: Object.assign({ map: { value: tex }, cloud: { value: cloud }, ground: cloud ? { value: -1e6 } : SG }, SU), vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
 
   function chunkGeo() { // a broken lump rather than a neat cube
@@ -202,10 +205,13 @@
           D.push([cx + Math.cos(a) * q * sp, cy + hgt * sp * 0.62 + sz * 0.16, cz + Math.sin(a) * q * sp * el, sz, sh, sh, sh, 0.62 + 0.3 * (1 - q), r() * 6.283, r() * 0.999, 0, 0.12 + 0.3 * q]);
         }
       }
-      this.cl = D; const g = quadGeo(D.length); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
+      this.cl0 = D; this.cl = D.slice(); const g = quadGeo(D.length + G.WX.MAX * G.WX.PUFFS); this.cloudMat = G.spriteMat(tex, 1); const m = this.cloudMesh = new T.Mesh(g, this.cloudMat); g.instanceCount = D.length; m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); this.clT = 0; this._sortClouds(new T.Vector3());
     }
     _sortClouds(cam) {
-      const D = this.cl; D.forEach((c) => { c[12] = (c[0] - cam.x) * (c[0] - cam.x) + (c[1] - cam.y) * (c[1] - cam.y) + (c[2] - cam.z) * (c[2] - cam.z); }); D.sort((a, b) => b[12] - a[12]);
+      const W = G.game.weather, D = this.cl; // storm clouds join the same batch and move with their storm
+      if (W && (W.version !== this.clV || W.active)) { this.clV = W.version; D.length = 0; for (let i = 0; i < this.cl0.length; i++) D.push(this.cl0[i]);
+        W.cells.forEach((c) => { if (c.puffs) c.puffs.forEach((p) => D.push([c.x + p[0], p[1], c.z + p[2], p[3], p[4], p[5], p[6], p[7] * c.fade, p[8], p[9], 0, p[10], 0])); }); }
+      this.cloudMesh.geometry.instanceCount = D.length; D.forEach((c) => { c[12] = (c[0] - cam.x) * (c[0] - cam.x) + (c[1] - cam.y) * (c[1] - cam.y) + (c[2] - cam.z) * (c[2] - cam.z); }); D.sort((a, b) => b[12] - a[12]);
       const A = this.cloudMesh.geometry.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array;
       for (let i = 0; i < D.length; i++) for (let k = 0; k < 4; k++) { P[i * 4 + k] = D[i][k]; C[i * 4 + k] = D[i][4 + k]; M[i * 4 + k] = D[i][8 + k]; }
       A.iP.needsUpdate = A.iC.needsUpdate = A.iM.needsUpdate = true;
