@@ -27,13 +27,14 @@
   const VS = `#include <common>
     #include <logdepthbuf_pars_vertex>
     attribute vec4 iP; attribute vec4 iC; attribute vec4 iM; uniform float ground;
-    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying vec3 vFc; uniform float cloud; uniform vec3 fogC;
+    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc; uniform float cloud; uniform vec3 fogC;
     void main(){ // iM: spin, seed, heat, wear
       float a = iM.x, ca = cos(a), sa = sin(a); vQ = position.xy; vRot = vec2(ca, sa); float c = floor(iM.y * 4.0);
       vT = vec2(position.x * 0.48 + 0.5 + mod(c, 2.0), position.y * 0.48 + 0.5 + floor(c * 0.5)) * 0.5;
       vC = iC; vM = vec3(iM.z, iM.w, iP.w); vec4 mv = viewMatrix * vec4(iP.xyz, 1.0); vec2 o = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * iP.w * 0.5;
       mv.xy += o; vY = iP.y + o.y * viewMatrix[1][1] - ground; vD = -mv.z; gl_Position = projectionMatrix * mv;
-      vFc = hazeAt(fogC, iP.xyz - cameraPosition); vWx = vec3(0.0); if (uWx[0].x > 0.5) { vec3 wd = iP.xyz - cameraPosition; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
+      vFc = hazeAt(fogC, iP.xyz - cameraPosition); vWx = vec3(0.0); vSh = 1.0; if (uWx[0].x > 0.5) { if (cloud < 0.5) vSh = 0.15 + 0.85 * wxShade(iP.xyz); /* smoke under a storm cloud is out of the sun */ vec3 wd = iP.xyz - cameraPosition; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
+      if (cloud > 0.5) vC.a *= 1.0 - uWx[0].y * smoothstep(0.9, 0.985, vWx.y); // from inside thick weather a cloud beyond it is gone, not a pale outline
       if (cloud > 0.5) { float q = length(iP.xyz - cameraPosition) * uWx[${G.WX.S0 + 3}].w; vC.a *= exp(-min(q * q, 30.0)); if (vC.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } // from within a cloud the others are out of sight
       if (cloud > 0.5 && iP.w > 1500.0) { vC.a *= smoothstep(0.3, 0.8, vD / iP.w); if (vC.a < 0.01 || vWx.y > 0.975) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // storm clouds thin out as you enter them: the haze takes over
         for (int i = 0; i < 6; i++) { if (float(i) >= uWx[0].x) break; vec4 A = uWx[1 + i * 3]; float fl = uWx[3 + i * 3].w; if (fl > 0.0) { vec2 q = (iP.xz - A.xy) / A.z; vC.rgb += vec3(0.3, 0.34, 0.44) * fl * max(0.0, 1.0 - dot(q, q) * 0.8); } } }
@@ -42,7 +43,7 @@
   const FS = `#include <common>
     #include <logdepthbuf_pars_fragment>
     uniform sampler2D map; uniform vec3 sunV; uniform vec3 upV; uniform float fogD; uniform float cloud;
-    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying vec3 vFc;
+    varying vec2 vQ; varying vec2 vT; varying vec4 vC; varying vec3 vM; varying vec2 vRot; varying float vY; varying float vD; varying vec3 vWx; varying float vSh; varying vec3 vFc;
     vec3 ramp(float t){ // colour of burning gas by temperature: dull red, orange, yellow, white
       return vec3(3.4, 0.55, 0.06) * smoothstep(0.1, 0.5, t) + vec3(3.4, 1.9, 0.32) * smoothstep(0.42, 0.85, t) + vec3(5.0, 4.4, 3.0) * smoothstep(0.95, 1.75, t); }
     void main(){
@@ -55,6 +56,8 @@
       vec3 n = normalize(vec3(s, 0.75)); float l = dot(n, sunV), w = clamp(l * 0.6 + 0.4, 0.0, 1.0), sky = 0.5 + 0.5 * dot(n, upV);
       vec3 sl = uWx[${G.WX.S0 + 4}].rgb, lit = sl * vec3(1.25, 1.14, 0.98) * w * w * 1.15 + uWx[${G.WX.S0 + 3}].rgb * mix(vec3(0.17, 0.17, 0.18), vec3(0.34, 0.42, 0.55), sky) * mix(1.0, 1.25, cloud);
       lit += sl * vec3(1.0, 0.9, 0.7) * pow(max(-sunV.z, 0.0), 3.0) * (1.0 - dens) * 0.6;   // thin edges light up against the sun
+      lit *= vSh;
+      if (heat < -0.1 && heat > -0.5) lit = max(lit, vFc * vSh); // vapour scatters the light around it, so it is never darker than the haze
       vec3 c = vC.rgb * lit * mix(1.0, 0.72 + 0.4 * t.a, 1.0 - cloud); float ff = 1.0 - exp(-vD * vD * fogD * fogD); c = mix(c, vFc, ff); if (vWx.y > 0.0) c = wxMix(c, vFc, vWx, 1.0); c *= a;
       if (heat > 0.02) { float q = heat * (0.3 + 1.05 * t.a) * (0.55 + 0.6 * t.r); c = c * (1.0 - smoothstep(0.1, 0.6, q) * 0.8) + ramp(q) * a * (1.0 - vWx.y); }
       else if (heat < -0.5) { float core = max(0.0, 1.0 - length(vQ)); c = vC.rgb * vC.a * (1.0 - vWx.y) * (core * core * 9.0 + core * 0.5); a = 0.0; }
@@ -78,6 +81,8 @@
       this.base[q] = lin(r); this.base[q + 1] = lin(g); this.base[q + 2] = lin(b); this.base[q + 3] = a;
       this.drag[i] = drag || 0; this.grav[i] = grav || 0; this.h0[i] = heat || 0; this.cool[i] = cool || 0; this.rot[i] = Math.random() * 6.283; this.spin[i] = (Math.random() - 0.5) * 0.7; this.sd[i] = Math.random() * 0.999;
       if (this.kind === 1 && !heat) { if (s0 < 3 && s1 < 3) this.h0[i] = -1; else { this.h0[i] = 0.7 + 0.6 * b; this.cool[i] = 1.6 / Math.max(0.3, life); } } // small = spark, large = flame
+      // a puff is often drawn before its first update: without these it would show for one frame at the size and strength of whatever used the slot before
+      const h = this.h0[i]; this.size[i] = s0; this.ht[i] = h; this.wr[i] = 0; this.al[i] = this.kind === 2 ? 0 : this.kind === 1 || h > 0 ? a : a * 0.25;
     }
     update(dt) {
       if (!this.live) return; const p = this.pos, v = this.vel, kd = this.kind; let alive = 0;
@@ -175,6 +180,15 @@
     }
   }
 
+  // an open cone along z, narrow end forward, that fades out at both ends (the fourth colour channel is opacity)
+  function coneMesh() {
+    const N = 48, M = 14, P = [], C = [], I = [];
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const v = j / M, a = i / N * 6.2832, r = 0.2 + 0.8 * Math.pow(v, 0.7); P.push(Math.cos(a) * r, Math.sin(a) * r, v); C.push(1, 1, 1, 0.34 * G.smoothstep(0, 0.5, v) * (1 - G.smoothstep(0.6, 1, v)) * (0.85 + 0.15 * Math.sin(a * 3) * Math.sin(a * 5 + 1))); }
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const k = j * (N + 1) + i; I.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 4)); g.setIndex(I);
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide })); m.renderOrder = 5; m.visible = false; return m;
+  }
+
   class FX {
     constructor(scene) {
       this.scene = scene;
@@ -192,7 +206,7 @@
       this.lights = [];
       for (let i = 0; i < 2; i++) { const l = new T.PointLight(0xff9a48, 0, 0, 1.6); scene.add(l); this.lights.push(l); }
       this.chunks = new Debris(scene, 900); this.glass = new G.Glass(scene, 14000); this.wreck = new G.Wreck(scene); this.camPos = new T.Vector3(); this.px = 0.001;
-      this._clouds(tex);
+      this._clouds(tex); this.cone = coneMesh(); scene.add(this.cone);
       this.wind = new T.Vector3(5, 0, 2);
     }
 
@@ -230,7 +244,13 @@
     // something burning thrown out on a ballistic arc, drawing a line of smoke behind it
     streak(p, v, size, life, heat, g) { if (this.streaks.length < 70) this.streaks.push({ x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], s: size, t: 0, life, h: heat, g: g || 0.12, a: 0 }); }
     shock(p, maxR, k) { this.shocks.push({ p: new T.Vector3(p.x, p.y, p.z), r: 2, max: maxR, k0: k, k }); if (this.shocks.length > 2) this.shocks.shift(); }
-    trail(x, y, z, size, alpha, life, vx, vy, vz) { this.smoke.spawn(x, y, z, vx || 0, vy || 0, vz || 0, life, size, size * 4, 1, 1, 1, alpha, 0.3, 0); }
+    trail(x, y, z, size, alpha, life, vx, vy, vz) { this.smoke.spawn(x, y, z, vx || 0, vy || 0, vz || 0, life, size, size * 4, 1, 1, 1, alpha, 0.3, 0, -0.3); } // heat -0.3 marks white vapour
+    // the veil of vapour round an aircraft close to the speed of sound: one smooth cone fixed to the airframe. k: 0 (none) to 1
+    vapour(model, spec, k) {
+      const c = this.cone; c.visible = k > 0.02; if (!c.visible) return; if (c.parent !== model) model.add(c);
+      const a = G.Sky.amb, h = SU.fogC.value; c.position.z = spec.length * 0.02; c.scale.set(spec.span * 0.46, spec.span * 0.4, spec.length * 0.3); c.rotation.z = Math.random() * 6.283;
+      c.material.opacity = k * (0.85 + Math.random() * 0.15); c.material.color.setRGB(Math.max(0.85 * a[0], h.r), Math.max(0.88 * a[1], h.g), Math.max(0.92 * a[2], h.b));
+    }
     darkTrail(x, y, z, size) { this.boil(x, y, z, 0, 2, 0, 4, size, size * 5, 0.9, 5, 0.1, 0.7, 0.2, -1); }
     flame(x, y, z, size, vx, vy, vz) { this.fire.spawn(x, y, z, vx || 0, vy || 0, vz || 0, 0.5, size, size * 2, 1, 0.6, 0.2, 0.9, 1, 0); }
 

@@ -29,9 +29,10 @@
         float k = (1.0 - smoothstep(0.5, 1.3, sqrt(r2))) * (1.0 - smoothstep(B.z, B.w + 1.0, p.y)); s = s * (1.0 - C.x * k) + C.w * k * 0.35; }
       return s; }
     // weather between the eye (ro) and a point d away. x: brightness, y: how much it hides, z: distance to the middle of it.
-    // ck scales the absorption of cloud, for sprites that are themselves the cloud
+    // ck scales the absorption of cloud, for sprites that are themselves the cloud. The cells come nearest first (see frame), and each
+    // one only counts for as much as the ones in front of it let through: a storm far behind must not colour the rain you are in
     vec3 wxPath(vec3 ro, vec3 d, float ck){
-      int n = int(uWx[0].x); if (n == 0) return vec3(0.0); float L = length(d), tau = 0.0, lum = 0.0, mid = 0.0;
+      int n = int(uWx[0].x); if (n == 0) return vec3(0.0); float L = length(d), thr = 1.0, lum = 0.0, mid = 0.0;
       for (int i = 0; i < ${MAX}; i++) { if (i >= n) break; vec4 A = uWx[1 + i * 3], B = uWx[2 + i * 3], C = uWx[3 + i * 3]; if (wxNF && A.w > 2.5) continue;
         float rr = A.w < 2.5 ? A.z * 0.84 : A.z; vec2 o = (ro.xz - A.xy) / rr, v = d.xz / rr; float a = max(dot(v, v), 1e-9), b = dot(o, v), c = dot(o, o) - 1.0, q = b * b - a * c; if (q <= 0.0 && A.w > 2.5) continue;
         q = sqrt(max(q, 0.0)); float t0 = max((-b - q) / a, 0.0), t1 = min((-b + q) / a, 1.0); if (t1 <= t0 && B.y <= 0.0) continue;
@@ -48,8 +49,9 @@
         float c0 = t0, c1 = t1; if (B.y > 0.0) { float rc = mix(0.55, 1.0, uWx[0].y) / 0.84, rs = 1.0 / (rc * rc); a *= rs; b *= rs; c = (c + 1.0) * rs - 1.0; q = b * b - a * c; if (q <= 0.0) { c0 = c1 = 0.0; } else { q = sqrt(q); c0 = max((-b - q) / a, 0.0); c1 = min((-b + q) / a, 1.0); } }
         if (B.y > 0.0 && c1 > c0) { if (d.y > 0.0) { c0 = max(c0, tb); c1 = min(c1, tt); } else { c0 = max(c0, tt); c1 = min(c1, tb); } if (c1 > c0) cld = B.y * L * WXI(c0, c1) * ck; }
         float up = clamp((ro.y + d.y * (c0 + min(c1, c0 + 400.0 / L)) * 0.5 - B.z) / max(B.w - B.z, 1.0), 0.0, 1.0);
-        lum += low * (C.y + C.w * 0.3) + cld * (mix(C.y * 0.75, C.z, up * up) + C.w * 0.5); mid += low * l0 + cld * c0; tau += low + cld; }
-      if (tau < 1e-4) return vec3(0.0); return vec3(lum / tau, 1.0 - exp(-tau), mid / tau * L); }
+        float tau = low + cld; if (tau < 1e-5) continue; float hid = thr * (1.0 - exp(-tau)); thr *= exp(-tau);
+        lum += hid * (low * (C.y + C.w * 0.3) + cld * (mix(C.y * 0.75, C.z, up * up) + C.w * 0.5)) / tau; mid += hid * (low * l0 + cld * c0) / tau; }
+      float hide = 1.0 - thr; if (hide < 1e-4) return vec3(0.0); return vec3(lum / hide, hide, mid / hide * L); }
     // the same answer from the grid, for a point d away from the eye: brightness x hiding, hiding, distance (km) x hiding, sunlight reaching the point
     vec4 wxGet(vec3 d){
       float L = length(d), t = clamp(log2(L / ${fl(D0)}) * ${((GZ - 1) / Math.log2(D1 / D0)).toFixed(5)}, 0.0, ${fl(GZ - 1)}), i = min(floor(t), ${fl(GZ - 2)});
@@ -143,7 +145,7 @@
 
   class Weather {
     constructor(scene, world) {
-      this.world = world; this.cells = []; this.amb = new T.Vector3(); this.wind = new T.Vector3(); this.mean = new T.Vector3(); this.gust = new T.Vector3(); this.roll = 0; this.n1 = [0, 0, 0, 0]; this.n2 = [0, 0, 0, 0];
+      this.world = world; this.cells = []; this.order = []; this.amb = new T.Vector3(); this.wind = new T.Vector3(); this.mean = new T.Vector3(); this.gust = new T.Vector3(); this.roll = 0; this.n1 = [0, 0, 0, 0]; this.n2 = [0, 0, 0, 0];
       this.rain = rainMesh(); this.bolt = boltMesh(); scene.add(this.rain, this.bolt); this.off = new T.Vector3(); this.cam = new T.Vector3(); this.camV = new T.Vector3(); this.now = 0; this.shearF = 0; this.tail = 0; this.strikes = []; this.version = 0; this.rate = 0; this.view = { rain: 0, cloud: 0, sigma: 0, kind: '' };
       this.air = { rain: 0, cloud: 0, sigma: 0, kind: '' };
     }
@@ -271,7 +273,8 @@
       const p = camera.position, n = this.cells.length, on = p.y < 60000, V = this.view; if (dt > 0) this.camV.copy(p).sub(this.cam).multiplyScalar(1 / dt); const jump = this.camV.lengthSq() > 9e6; this.cam.copy(p);
       const bright = 1 / Math.max(0.05, Math.min(1, G.Sky.level * 1.4)); // a flash is as strong by night as by day, so against a dark sky it lights up far more
       this.at(p.x, p.y, p.z, V); U[0].set(n, Math.max(V.cloud, V.under), post ? 1 : 0.4545, density);
-      for (let i = 0; i < n; i++) { const c = this.cells[i], k = c.fade; U[1 + i * 3].set(c.x, c.z, c.R, c.k); U[2 + i * 3].set(c.sig * k * (c.k < 3 ? 1.25 : 1.4), c.sc * k, c.base, c.top);
+      const near = this.order; near.length = 0; for (let i = 0; i < n; i++) { const c = this.cells[i]; c.pw = (c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z) - c.R * c.R; near.push(c); } near.sort((a, b) => a.pw - b.pw); // for circles that do not overlap this is the order any line of sight meets them in
+      for (let i = 0; i < n; i++) { const c = near[i], k = c.fade; U[1 + i * 3].set(c.x, c.z, c.R, c.k); U[2 + i * 3].set(c.sig * k * (c.k < 3 ? 1.25 : 1.4), c.sc * k, c.base, c.top);
         U[3 + i * 3].set(c.shade * k, c.k === 3 ? 0.95 + 0.4 * smoothstep(c.base - 60, c.base + 200, p.y) : c.k === 2 ? 0.3 : 0.5, c.k === 2 ? 1.25 : 1.15, c.flash * bright); }
       if (n) fillGrid(G.game.renderer, camera, this.cells.some((c) => c.k === 3));
       const m = this.rain, rk = on && !jump ? clamp(Math.sqrt(V.rain / 60), 0, 1) : 0; m.visible = rk > 0.04;
