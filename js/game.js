@@ -293,29 +293,55 @@
   const keys = {};
   window.addEventListener('keydown', (e) => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'PageUp', 'PageDown'].indexOf(e.code) >= 0) e.preventDefault();
-    if (e.repeat) return; keys[e.code] = true;
+    if (e.repeat) return;
+    if (G.pad.setupOpen()) { if (e.code === 'Escape') $('padClose').click(); return; }
+    keys[e.code] = true; press(e.code, e.target);
+  });
+  // one key press, or the joystick button that stands for it
+  function press(code, target) {
     if (g.state === 'hangar') {
-      if (e.code === 'ArrowLeft') $('btnPrev').click(); if (e.code === 'ArrowRight') $('btnNext').click(); if (e.code === 'Enter' && !$('btnStart').disabled && !(e.target && /^(SELECT|BUTTON|INPUT|SUMMARY)$/.test(e.target.tagName))) $('btnStart').click();
-      const mi = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (mi >= 0) setMode(MODES[mi]);
+      if (code === 'ArrowLeft') $('btnPrev').click(); if (code === 'ArrowRight') $('btnNext').click(); if (code === 'Enter' && !$('btnStart').disabled && !(target && /^(SELECT|BUTTON|INPUT|SUMMARY)$/.test(target.tagName))) $('btnStart').click();
+      const mi = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (mi >= 0) setMode(MODES[mi]);
       return;
     }
-    if (e.code === 'KeyP' || e.code === 'Escape') { if (g.state === 'fly') { g.state = 'pause'; $('pause').classList.remove('hidden'); G.audio.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
-    if (e.code === 'KeyM') msg(G.audio.toggleMute() ? 'Sound off' : 'Sound on');
-    if (e.code === 'KeyH') $('help').classList.toggle('hidden');
+    if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly') { g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
+    if (code === 'KeyM') msg(G.audio.toggleMute() ? 'Sound off' : 'Sound on');
+    if (code === 'KeyH') $('help').classList.toggle('hidden');
     if (g.state !== 'fly') return;
     const f = g.flight;
-    if (e.code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + f.vle + ' kt gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
-    if (e.code === 'KeyF' && !g.spec.rocket) { // three flap settings: up -> take-off -> landing
+    if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + f.vle + ' kt gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
+    if (code === 'KeyF' && !g.spec.rocket) { // three flap settings: up -> take-off -> landing
       f.flapsTarget = f.flapsTarget >= 1 ? 0 : f.flapsTarget + 0.5;
       if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + f.vfe + ' kt', 'bad'); }
       else msg('Flaps ' + (f.flapsTarget >= 1 ? 'full — landing' : f.flapsTarget > 0 ? 'half — take-off' : 'up'));
     }
-    if (e.code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
-    if (e.code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
-    if (e.code === 'KeyR') restart();
-    if (e.code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
-    if (e.code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
-  });
+    if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
+    if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
+    if (code === 'KeyR') restart();
+    if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
+    if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
+  }
+  // joystick and gamepad: buttons act as their keys in flight; in the hangar and on the pause and summary screens they drive the menu
+  function padMenu(what) {
+    if (!$('settings').classList.contains('hidden')) { if (what === 'back') $('btnSettingsClose').click(); return; }
+    if (g.state === 'hangar') {
+      if (what === 'left') $('btnPrev').click(); else if (what === 'right') $('btnNext').click();
+      else if (what === 'ok') { if (!$('btnStart').disabled) $('btnStart').click(); }
+      else if (what !== 'back') setMode(MODES[(MODES.indexOf(save.mode) + (what === 'down' ? 1 : MODES.length - 1)) % MODES.length]);
+    } else if (!$('summary').classList.contains('hidden')) { if (what === 'ok') $('btnAgain').click(); else if (what === 'back') toHangar(); } else if (g.state === 'pause' && (what === 'ok' || what === 'back')) resume();
+  }
+  let padNames = null;
+  function pollPad() {
+    G.pad.poll(g.state === 'fly' ? 'fly' : g.state === 'loading' ? 'off' : 'menu', press, padMenu);
+    const n = G.pad.connected().join(' + '); if (n === padNames) return;
+    if (g.state === 'fly') {
+      if (n) msg('Joystick connected: ' + n);
+      if (G.pad.list.length < padCount && G.pad.used) { press('KeyP'); $('pauseNote').textContent = 'The joystick was disconnected. Plug it back in and press a button on it, or carry on with the keyboard.'; $('pauseNote').classList.remove('hidden'); }
+    }
+    padNames = n; padCount = G.pad.list.length; $('btnPad').textContent = 'Joystick setup' + (n ? ' (' + n + ')' : '');
+  }
+  let padCount = 0;
+  $('btnPad').onclick = $('btnPad2').onclick = () => G.pad.openSetup();
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   let mouseDown = false;
@@ -1054,14 +1080,17 @@
     g.time += dt;
     if (g.time > 9 && !g.helpHidden) { g.helpHidden = true; $('help').classList.add('hidden'); }
     if (g.state === 'fly') {
-      const k = keys;
+      const k = keys, J = G.pad, rocket = g.spec.rocket, add = (a, b) => clamp(a + b, -1, 1); // keyboard and joystick work together
+      const side = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), rud = (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0);
       const input = {
-        pitch: (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0),
-        roll: g.spec.rocket ? (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0) : (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0),
-        yaw: g.spec.rocket ? (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) : (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0),
-        throttleDelta: ((k.ShiftLeft || k.ShiftRight || k.Equal || k.PageUp ? 1 : 0) - (k.KeyZ || k.ControlLeft || k.Minus || k.PageDown ? 1 : 0)) * 0.45,
-        brake: !!k.KeyB
+        pitch: add((k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0), J.pitch),
+        roll: rocket ? add(rud, J.yaw) : add(side, J.roll),
+        yaw: rocket ? add(side, J.roll) : add(rud, J.yaw),
+        throttleDelta: add((k.ShiftLeft || k.ShiftRight || k.Equal || k.PageUp ? 1 : 0) - (k.KeyZ || k.ControlLeft || k.Minus || k.PageDown ? 1 : 0), Math.abs(J.thr) > 0.05 ? J.thr : 0) * 0.45,
+        brake: !!(k.KeyB || J.held.KeyB)
       };
+      if (input.throttleDelta) J.releaseLever(); else if (J.lever !== null) f.throttle = J.lever; // the lever sets the throttle directly until a key or trigger takes over
+      if (J.lookX || J.lookY) { g.camYaw -= J.lookX * 2.2 * dt; g.camPitch = clamp(g.camPitch - J.lookY * 1.6 * dt, -1.45, 1.45); if (g.view === 1) g.camYaw = clamp(g.camYaw, -2.7, 2.7); }
       f.update(dt, input, w);
       if (f.onGround && !f.crashed && w.onDeck(f.pos.x, f.pos.z)) {
         _fwd.set(0, 0, -1).applyQuaternion(f.q); _fwd.y = 0; _fwd.normalize();
@@ -1107,8 +1136,8 @@
       if (f.crashed) { finishSortie(f.crashReason); }
       else {
         g.dropT -= dt; g.flareT -= dt; g.passT -= dt;
-        if (keys.Space && g.dropT <= 0) dropBomb();
-        if (keys.KeyC && g.flareT <= 0 && !f.onGround) popFlare();
+        if ((keys.Space || G.pad.held.Space) && g.dropT <= 0) dropBomb();
+        if ((keys.KeyC || G.pad.held.KeyC) && g.flareT <= 0 && !f.onGround) popFlare();
         // low pass bonus
         if (!f.onGround && f.V > 90 && g.passT <= 0) {
           const cl = w.nearestClearance(f.pos);
@@ -1191,7 +1220,7 @@
     // frame pacing: the display's own timing jitters by a millisecond or two; feeding that straight into the simulation
     // makes motion shimmer, so small variations are smoothed out and only real changes in frame time pass through
     let dt = Math.min(0.05, raw); dtS = Math.abs(dt - dtS) < 0.004 ? dtS + (dt - dtS) * 0.2 : dt; dt = dtS;
-    autoTune(raw);
+    autoTune(raw); pollPad();
     fpsN++; if (now - fpsT >= 500) { if (gfx.showFps) $('fps').textContent = Math.round(fpsN * 1000 / (now - fpsT)) + ' FPS · ' + renderer.info.render.calls + ' draws · ' + (renderer.info.render.triangles / 1e6).toFixed(2) + 'M tris · ' + renderer.getPixelRatio().toFixed(2) + 'x' + (isAuto() ? ' · auto ' + (auto.lvl + 1) + '/' + LADDER.length : ''); fpsN = 0; fpsT = now; }
     navT += dt; const nt = navT % 1.3; // navigation lights: strobe flashes, beacon pulses
     G.navMats.white.visible = nt < 0.07 || (nt > 0.18 && nt < 0.25); G.navMats.beacon.visible = (navT % 1.0) < 0.5;

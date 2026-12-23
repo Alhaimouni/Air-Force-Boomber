@@ -123,3 +123,11 @@ details#paintBox summary { cursor: pointer; font-size: 12px; letter-spacing: 0.1
 @media (max-width: 1100px) { .panel { width: 280px; left: 12px; } .card { width: 290px; right: 12px; } #btnPrev { left: 304px; } #btnNext { right: 314px; } #help { width: 320px; } }
 @media (max-height: 700px) { .mode { padding: 6px 8px; } .opts .sand { margin-top: 7px; } }
 #objective .tm { color: #6dff8f; font-weight: 700; }
+
+/* joystick setup */
+.padRow { margin-top: 6px; flex-wrap: nowrap; } .padRow > label:first-child { flex: 1; width: auto; }
+.box .padRow button { width: 92px; padding: 5px 8px; font-size: 13px; } .box .padRow button.padClr { width: 30px; }
+.box .padRow button.lit { background: #1f8a3d; border-color: #36c463; } .box .padRow button.wait { background: #7a5a12; border-color: #b58a25; }
+.padBar { position: relative; width: 100px; height: 8px; background: #1b222a; border: 1px solid #3a4550; } .padBar b { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; background: #6dff8f; }
+.padInv { font-size: 13px; color: #a9b6c2; white-space: nowrap; } .box .padHint { margin: 8px 0 0; font-size: 13px; }
+#padReset { margin-top: 12px; width: 100%; } #btnPad { text-align: left; }
