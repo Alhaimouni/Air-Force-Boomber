@@ -18,6 +18,7 @@
     for (let j = 0; j < n; j++) { const a = xi[j] * per, b = xj[j] * per, v = xf[j];
       for (let i = 0; i < n; i++) { const p = xi[i], q = xj[i], u = xf[i], s = g[a + p] + (g[a + q] - g[a + p]) * u, t = g[b + p] + (g[b + q] - g[b + p]) * u; out[j * n + i] += (s + (t - s) * v) * amp; } }
   }
+  TR.tileNoise = tileNoise;
   const stretch = (a) => { let lo = 1e9, hi = -1e9; for (let i = 0; i < a.length; i++) { if (a[i] < lo) lo = a[i]; if (a[i] > hi) hi = a[i]; } const k = 1 / (hi - lo); for (let i = 0; i < a.length; i++) a[i] = (a[i] - lo) * k; return a; };
   const tiled = (data, n, aniso) => { const t = new T.DataTexture(data, n, n, T.RGBAFormat, T.UnsignedByteType); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
   // slope of a repeating height image, packed into two bytes
@@ -89,22 +90,23 @@
   // ---------- shared shader pieces
   TR.U = { tDet: { value: null }, tGeo: { value: null }, uCloudT: { value: 0 } };
   // cloud shade drifting over land, sea and trees
-  TR.CLOUDS = 'float cloudShade(vec2 p){ vec2 q = p * 0.000052 + uCloudT * vec2(0.00042, 0.00017); float c = texture2D(tDet, q).r; return 1.0 - 0.42 * smoothstep(0.54, 0.68, c); }';
+  TR.CLOUDS = 'float cloudShade(vec2 p){ vec2 q = p * 0.000052 + uCloudT * vec2(0.00042, 0.00017); float c = texture2D(tDet, q).r; if (cameraPosition.y > 25000.0) c = mix(c, textureLod(tDet, q * 0.071, 0.0).r, smoothstep(25000.0, 120000.0, cameraPosition.y)); return 1.0 - 0.42 * smoothstep(0.54, 0.68, c); }';
 
   // ---------- mesh
   const Q = 16; // quads along one side of a patch
   class Land {
-    constructor(scene, heights, size, mat) {
-      this.h = heights; this.size = size; this.cell = size / NF; this.leaf = this.cell * Q; this.range = 8000; this.cap = 1024;
+    // far: { n, lo, hi } for ground whose heights are worked out in the shader (the other countries) instead of read from `heights`
+    constructor(scene, heights, size, mat, far) {
+      this.size = size; this.cell = far ? size / (far.n * Q) : size / NF; this.reach = 1e9; this.leaf = this.cell * Q; this.range = 8000; this.cap = 1024;
       const pos = [], idx = []; for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) pos.push(i, 0, j);
       for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const a = j * (Q + 1) + i, b = a + Q + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
       const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
       this.nodes = new T.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4); this.nodes.setUsage(T.DynamicDrawUsage); g.setAttribute('iNode', this.nodes); g.instanceCount = 0; this.geo = g;
-      const tex = this.tex = new T.DataTexture(heights, W, W, T.RedFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.needsUpdate = true;
+      if (!far) { const tex = this.tex = new T.DataTexture(heights, W, W, T.RedFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.needsUpdate = true; }
       const m = this.mesh = new T.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
       // lowest and highest ground in every patch, level by level
-      this.lv = []; let n = NF / Q, lo = new Float32Array(n * n).fill(1e9), hi = new Float32Array(n * n).fill(-1e9);
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let y = 0; y <= Q; y++) for (let x = 0; x <= Q; x++) { const v = heights[(j * Q + y) * W + i * Q + x], k = j * n + i; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+      this.lv = []; let n = far ? far.n : NF / Q, lo = far ? far.lo : new Float32Array(n * n).fill(1e9), hi = far ? far.hi : new Float32Array(n * n).fill(-1e9);
+      if (!far) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let y = 0; y <= Q; y++) for (let x = 0; x <= Q; x++) { const v = heights[(j * Q + y) * W + i * Q + x], k = j * n + i; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
       this.lv.push({ n, lo, hi });
       while (n > 3) { const s = n / 2, a = new Float32Array(s * s), b = new Float32Array(s * s); for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const k = j * 2 * n + i * 2; a[j * s + i] = Math.min(lo[k], lo[k + 1], lo[k + n], lo[k + n + 1]); b[j * s + i] = Math.max(hi[k], hi[k + 1], hi[k + n], hi[k + n + 1]); } n = s; lo = a; hi = b; this.lv.push({ n, lo, hi }); }
       this.fr = new T.Frustum(); this.box = new T.Box3(); this.m4 = new T.Matrix4(); this.p = new T.Vector3();
@@ -114,21 +116,23 @@
       const l = this.lv[L], k = j * l.n + i, s = this.leaf * (1 << L), b = this.box, h = this.size / 2;
       if (l.hi[k] < -30) return; // sea bed too deep to be seen
       b.min.set(i * s - h, l.lo[k], j * s - h); b.max.set((i + 1) * s - h, l.hi[k], (j + 1) * s - h);
-      if (!this.fr.intersectsBox(b)) return;
-      if (L === 0 || b.distanceToPoint(this.p) > this.range * (1 << (L - 1))) { this._add(L, i, j); return; } // far enough for the coarser patch
+      const away = b.distanceToPoint(this.p); if (away > this.reach) return; // lost in the haze
+      const y0 = b.min.y; if (away > 30000 || s > 30000) { const X = Math.max(Math.abs(b.min.x - this.p.x), Math.abs(b.max.x - this.p.x)), Z = Math.max(Math.abs(b.min.z - this.p.z), Math.abs(b.max.z - this.p.z)), d = Math.hypot(X, Z) + 2000; b.min.y -= d * d / 1.27e7; } // sunk below the horizon
+      if (!this.fr.intersectsBox(b)) return; b.min.y = y0;
+      if (L === 0 || away > this.range * (1 << (L - 1))) { this._add(L, i, j); return; } // far enough for the coarser patch
       for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) this._pick(L - 1, i * 2 + x, j * 2 + y);
     }
-    // flat water: a tile wherever a patch, or one beside it, dips below `level`, and open ocean from the map's edge to `out`
-    seaGeometry(level, out) {
+    // flat water: a tile wherever a patch, or one beside it, dips below `level`. Beyond the home map the ocean sheet takes over
+    seaGeometry(level) {
       const { n, lo } = this.lv[0], pos = [], idx = [], s = this.leaf, h = this.size / 2, wet = (i, j) => i >= 0 && j >= 0 && i < n && j < n && lo[j * n + i] < level;
       const quad = (x0, z0, x1, z1) => { const k = pos.length / 3; pos.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x1, 0, z0); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let w = false; for (let y = -1; y <= 1 && !w; y++) for (let x = -1; x <= 1; x++) if (wet(i + x, j + y)) { w = true; break; } if (w) quad(i * s - h, j * s - h, (i + 1) * s - h, (j + 1) * s - h); }
-      quad(-out, -out, out, -h); quad(-out, h, out, out); quad(-out, -h, -h, h); quad(h, -h, out, h);
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx); return g;
     }
     // choose the patches for this view; call once the camera has its final place for the frame
-    update(cam) {
-      this.p.copy(cam.position); this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.cnt = 0;
+    // reach: how far away ground can still be made out through the haze
+    update(cam, reach) {
+      this.reach = reach || 1e9; this.p.copy(cam.position); this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.cnt = 0;
       const t = this.lv.length - 1, n = this.lv[t].n; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this._pick(t, i, j);
       this.geo.instanceCount = this.cnt; this.mesh.visible = this.cnt > 0; this.nodes.clearUpdateRanges(); this.nodes.addUpdateRange(0, this.cnt * 4); this.nodes.needsUpdate = true;
     }
@@ -140,7 +144,7 @@
   TR.LAND_VERT = `vec2 lw = iNode.xy + position.xz * iNode.z; float lh = landH(lw);
     float lk = clamp((distance(vec3(lw.x, lh, lw.y), cameraPosition) / iNode.w - 0.86) / 0.12, 0.0, 1.0);
     vec2 le = lw - mod(position.xz, 2.0) * iNode.z; lh = mix(lh, landH(le), lk); lw = mix(lw, le, lk);
-    vec3 transformed = vec3(lw.x, lh, lw.y); vTp = transformed;`;
+    vec3 transformed = vec3(lw.x, lh, lw.y); vTp = transformed; transformed = bend(transformed);`;
 
   // ---------- trees
   // pictures: four clumps and four single trees from the side (top half), the same from above (bottom half)

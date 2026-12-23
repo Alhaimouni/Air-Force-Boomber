@@ -114,9 +114,10 @@
     const mr = 88, mcx = 108, mcy = H - 108, wd = g.world;
     x.save(); x.shadowBlur = 0;
     x.beginPath(); x.arc(mcx, mcy, mr, 0, 6.283); x.clip();
-    x.fillStyle = '#0b1218'; x.fillRect(mcx - mr, mcy - mr, mr * 2, mr * 2);
+    x.fillStyle = '#102a42'; x.fillRect(mcx - mr, mcy - mr, mr * 2, mr * 2);
     x.translate(mcx, mcy); x.rotate(yaw);
-    const range = g.mapRange, ppm = mr / range, s = ppm / wd.mapScale;
+    const range = g.mapRange, ppm = mr / range, s = ppm / wd.mapScale, fs = wd.mapFarSpan * ppm;
+    x.drawImage(wd.mapFar, (-wd.mapFarSpan / 2 - f.pos.x) * ppm, (-wd.mapFarSpan / 2 - f.pos.z) * ppm, fs, fs); // the other countries
     x.globalAlpha = 0.9;
     x.drawImage(wd.mapCanvas, -wd.mx(f.pos.x) * s, -wd.mz(f.pos.z) * s, wd.mapCanvas.width * s, wd.mapCanvas.height * s);
     x.globalAlpha = 1;
@@ -124,12 +125,12 @@
     if (wx && wx.active) wx.cells.forEach((c) => { const px = (c.x - f.pos.x) * ppm, pz = (c.z - f.pos.z) * ppm, R = c.R * ppm; if (Math.hypot(px, pz) > mr * 1.5 + R) return;
       (c.k === 1 ? [[0.95, '60,200,90', 0.42], [0.45, '235,205,60', 0.3]] : [[1, '60,200,90', 0.45], [0.72, '245,200,50', 0.55], [0.42, '240,60,45', 0.65]]).forEach((q) => { x.fillStyle = 'rgba(' + q[1] + ',' + (q[2] * c.fade).toFixed(2) + ')'; x.beginPath(); x.arc(px, pz, R * q[0], 0, 6.283); x.fill(); }); });
     const dot = (wx, wz, c, r) => { x.fillStyle = c; x.beginPath(); x.arc((wx - f.pos.x) * ppm, (wz - f.pos.z) * ppm, r, 0, 6.283); x.fill(); };
-    G.AIRPORTS.forEach((a) => { x.fillStyle = '#e8edf2'; x.fillRect((a.x - f.pos.x) * ppm - 1.5, (a.z - 1800 - f.pos.z) * ppm, 3, Math.max(4, 3600 * ppm)); });
+    if (range < 100000) G.AIRPORTS.forEach((a) => { x.fillStyle = '#e8edf2'; x.fillRect((a.x - f.pos.x) * ppm - 1.5, (a.z - 1800 - f.pos.z) * ppm, 3, Math.max(4, 3600 * ppm)); });
     wd.sams.forEach((sm) => { if (sm.alive && Math.abs(sm.x - f.pos.x) < range && Math.abs(sm.z - f.pos.z) < range) dot(sm.x, sm.z, '#ff3b30', 3.2); });
     if (g.mission && g.mission.phase === 'attack') g.mission.targets.forEach((t) => { if (t.alive) { x.strokeStyle = '#ffffff'; x.lineWidth = 1.2; x.beginPath(); x.arc((t.x - f.pos.x) * ppm, (t.z - f.pos.z) * ppm, 6, 0, 6.283); x.stroke(); } });
     const rtbP = g.mission && g.mission.phase === 'rtb' ? g.mission.rtb : g.landNav ? g.landNav.rtb : null;
     if (rtbP) { x.strokeStyle = '#6dff8f'; x.lineWidth = 2; x.beginPath(); x.arc((rtbP.x - f.pos.x) * ppm, (rtbP.z - f.pos.z) * ppm, 8, 0, 6.283); x.stroke(); }
-    if (range >= 30000) { x.fillStyle = '#e8edf2'; x.font = '10px Consolas, monospace'; x.textAlign = 'center'; G.CITIES.forEach((ct) => { if (ct.town) return; x.save(); x.translate((ct.x - f.pos.x) * ppm, (ct.z - f.pos.z) * ppm); x.rotate(-yaw); x.fillText(ct.name, 0, -8); x.restore(); }); }
+    if (range >= 30000 && range < 100000) { x.fillStyle = '#e8edf2'; x.font = '10px Consolas, monospace'; x.textAlign = 'center'; G.CITIES.forEach((ct) => { if (ct.town) return; x.save(); x.translate((ct.x - f.pos.x) * ppm, (ct.z - f.pos.z) * ppm); x.rotate(-yaw); x.fillText(ct.name, 0, -8); x.restore(); }); }
     g.traffic.forEach((t) => { if (t.model.visible) dot(t.model.position.x, t.model.position.z, '#ffffff', 2); });
     { const D = G.DEVHOUSE, hx = (D.x - f.pos.x) * ppm, hy = (D.z - f.pos.z) * ppm; if (Math.hypot(hx, hy) < mr) { x.save(); x.translate(hx, hy); x.rotate(-yaw); x.fillStyle = '#ff5a7a'; x.beginPath(); x.moveTo(0, 5); x.bezierCurveTo(-9, -2, -4, -8, 0, -3); x.bezierCurveTo(4, -8, 9, -2, 0, 5); x.fill(); x.restore(); } } // home
     g.missiles.forEach((m) => dot(m.pos.x, m.pos.z, '#ffe04a', 2.5));

@@ -87,7 +87,11 @@
   function farmF(x, z, fo) {
     return (1 - smoothstep(0.02, 0.3, flatMask(x, z))) * (1 - desertF(x, z)) * (1 - fo) * smoothstep(0.3, 0.45, fbm(x / 5200 + 31, z / 5200 + 7, 2));
   }
-  function desertF(x, z) { return smoothstep(15000, 26000, z + (fbm(x / 7000, z / 7000 + 4, 2) - 0.5) * 9000); }
+  const DRY = [[-96, 30], [-84, 25], [-66, 9], [-52, 12], [-40, 14], [-30, 22], [-20, 32], [-10, 30], [2, 25], [12, 33], [30, 14], [50, 34], [96, 28]]; // where green country turns to desert, from west to east (km)
+  function desertF(x, z) {
+    const X = x / 1000; let i = 0; while (i < DRY.length - 2 && X > DRY[i + 1][0]) i++; const a = DRY[i], b = DRY[i + 1], mid = (a[1] + (b[1] - a[1]) * smoothstep(a[0], b[0], X)) * 1000;
+    return smoothstep(mid - 6000, mid + 6000, z + (fbm(x / 7000, z / 7000 + 4, 3) - 0.5) * 11000);
+  }
   G.desertF = desertF;
   function flatMask(x, z) {
     const zc = clamp(z, -12500, 3000);
@@ -104,17 +108,14 @@
     const ridge = 1 - Math.abs(fbm(x / 9000 + 5, z / 9000 + 9, 4) * 2 - 1);
     let h = m * m * (ridge * ridge * 3100 + fbm(x / 2500, z / 2500, 3) * 500) * (1 - 0.5 * des) + Math.min(1, m * 5) * fbm(x / 1800 + 3, z / 1800, 2) * 60;
     h += Math.min(1, m * 4) * des * Math.abs(Math.sin(x / 520 + fbm(x / 3000, z / 3000, 2) * 9)) * 45; // dunes
-    const coast = x + (fbm(z / 5000, 3.3, 2) - 0.5) * 3000;
-    const s = smoothstep(6400, 9000, coast);
-    h = h * (1 - s) - s * 80;
+    const inl = G.Lands.home(x, z), s = 1 - smoothstep(-1300, 1300, inl); // the coast; ranges begin some way behind it
+    h *= 1 - (1 - smoothstep(0, 9000, inl)) * smoothstep(20, 400, h) * 0.8; h = h * (1 - s) - s * 80;
     for (let i = 0; i < LAKES.length; i++) {
       const lk = LAKES[i], d = Math.hypot(x - lk.x, z - lk.z) * (0.8 + 0.4 * vnoise(x / 1900 + i * 3, z / 1900));
       if (d < lk.r * 2) { const k = smoothstep(lk.r * 2, lk.r * 0.85, d); h = h * (1 - k) + (-15) * k; }
     }
-    const edge = smoothstep(80000, 93000, Math.max(Math.abs(x), Math.abs(z)) + (fbm(x / 9000 + 2, z / 9000, 2) - 0.5) * 9000);
-    h = h * (1 - edge) - edge * 80;
     for (let i = 0; i < ISLANDS.length; i++) {
-      const il = ISLANDS[i], d = Math.hypot(x - il.x, z - il.z) * (0.85 + 0.3 * vnoise(x / 2600 + i, z / 2600));
+      const il = ISLANDS[i], d = Math.hypot(x - il.x, z - il.z) * (0.36 + 1.25 * fbm(x / (il.r * 0.85) + i * 7, z / (il.r * 0.85) + 3, 4));
       if (d < il.r) { const t = 1 - d / il.r, hi = -80 + smoothstep(0, 0.28, t) * 84 + smoothstep(0.28, 1, t) * il.h * (0.35 + 0.65 * fbm(x / 1500, z / 1500 + i, 3)); if (hi > h) h = hi; }
     }
     return h;
@@ -498,33 +499,41 @@
       lx.filter = 'none'; lx.globalCompositeOperation = 'source-over';
       const lineTex = new T.CanvasTexture(lc); lineTex.flipY = false; lineTex.anisotropy = 2;
       const U = TR.U; U.tDet.value = TR.detailTexture(); U.tGeo.value = TR.geoTexture(hs, CELL, SEA);
-      const landMat = new T.MeshLambertMaterial(), heightU = { value: null }, crown = { value: TR.crownTexture() };
+      // how much a place belongs to the open sea: 1 on the coast and beyond, 0 inland (lakes and rivers)
+      const LD = G.Lands, ON = 256, od = new Uint8Array(ON * ON); for (let j = 0; j < ON; j++) for (let i = 0; i < ON; i++) od[j * ON + i] = (1 - smoothstep(1700, 5700, LD.home((i + 0.5) / ON * SIZE - HALF, (j + 0.5) / ON * SIZE - HALF))) * 255;
+      const ot = LD.U.tOcean.value = new T.DataTexture(od, ON, ON, T.RedFormat, T.UnsignedByteType); ot.magFilter = ot.minFilter = T.LinearFilter; ot.needsUpdate = true; LD.build();
+      const heightU = { value: null }, crown = { value: TR.crownTexture() };
       const GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(N / (N + 1)).toFixed(8)} + ${(0.5 / (N + 1)).toFixed(8)}`;
-      landMat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TR.LAND_PARS).replace('#include <begin_vertex>', TR.LAND_VERT);
+      // far: the same ground for the other countries, whose shape comes from another set of pictures
+      const makeLand = (far) => { const landMat = new T.MeshLambertMaterial(); landMat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, U, LD.U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + (far ? LD.FAR_PARS : TR.LAND_PARS + LD.BEND)).replace('#include <begin_vertex>', TR.LAND_VERT);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            varying vec3 vTp; uniform sampler2D tCover; uniform sampler2D tLines; uniform sampler2D tDet; uniform sampler2D tGeo; uniform sampler2D tCrown; uniform float uCloudT;
+            varying vec3 vTp; uniform sampler2D tOcean; ${far ? LD.FAR + 'uniform sampler2D tFarCover;' : ''} uniform sampler2D tCover; uniform sampler2D tLines; uniform sampler2D tDet; uniform sampler2D tGeo; uniform sampler2D tCrown; uniform float uCloudT;
             float thash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             ${TR.CLOUDS}`)
           .replace('#include <color_fragment>', `
             vec3 gN; float gRd = 0.0;
             {
-              vec2 p = vTp.xz; vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
-              vec2 uv = p / ${SIZE.toFixed(1)} + 0.5; vec4 cov = texture2D(tCover, uv), lin = texture2D(tLines, uv);
-              float dst = length(vTp - cameraPosition), nearK = clamp(1.0 - dst / 9000.0, 0.0, 1.0), h = vTp.y;
+              vec2 p = vTp.xz; float dst = length(vTp - cameraPosition), cold = 0.0;
+              ${far ? `vec4 fg = farGround(p); if (fg.x < (dst > 9000.0 ? -7.5 : -18.0)) discard; vec4 geo = vec4(-fg.yz / sqrt(1.0 + dot(fg.yz, fg.yz)) * 0.5 + 0.5, clamp(0.59 + fg.w * 0.0035, 0.2, 1.0), 1.0);
+              vec4 cov = texture2D(tFarCover, p / ${LD.FS.toFixed(1)} + 0.5), lin = vec4(0.0); cold = cov.g; cov.g = 0.0;`
+              : `vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
+              vec2 uv = p / ${SIZE.toFixed(1)} + 0.5; vec4 cov = texture2D(tCover, uv), lin = texture2D(tLines, uv);`}
+              float nearK = clamp(1.0 - dst / 9000.0, 0.0, 1.0), h = vTp.y;
               // the same small noise picture at four sizes: 5 km, 700 m, 90 m and 11 m across
               const mat2 R1 = mat2(0.80, 0.60, -0.60, 0.80), R2 = mat2(0.45, 0.893, -0.893, 0.45), R3 = mat2(0.96, -0.28, 0.28, 0.96); // turned against each other so that no grid shows
-              vec4 dA = texture2D(tDet, p * 0.00019), dB = texture2D(tDet, R1 * p * 0.00143 + 0.37), dC = texture2D(tDet, R2 * p * 0.0111 + dB.rg * 0.3), dD = vec4(0.5); if (nearK > 0.0) dD = mix(dD, texture2D(tDet, R3 * p * 0.089 + dC.rg * 0.3), min(1.0, nearK * 4.0));
+              vec4 dA = texture2D(tDet, p * 0.00019),  dB = texture2D(tDet, R1 * p * 0.00143 + 0.37), dC = texture2D(tDet, R2 * p * 0.0111 + dB.rg * 0.3), dD = vec4(0.5); if (nearK > 0.0) dD = mix(dD, texture2D(tDet, R3 * p * 0.089 + dC.rg * 0.3), min(1.0, nearK * 4.0));
+              if (dst > 40000.0) dA = mix(dA, textureLod(tDet, p * 0.0000071 + 0.2, 0.0), smoothstep(40000.0, 200000.0, dst) * 0.85); // from space, patterns hundreds of km wide
               vec2 sl = geo.rg * 2.0 - 1.0; vec2 bB = (dB.ba - 0.5) * R1, bC = (dC.ba - 0.5) * R2, bD = (dD.ba - 0.5) * R3; float steep = dot(sl, sl);
               float relief = smoothstep(0.004, 0.09, steep); float mid = 1.0 - smoothstep(1200.0, 5000.0, dst); bC *= mid; dC.r = mix(0.5, dC.r, mid * 0.7 + 0.3); // small bumps would only show as a pattern from afar
               vec2 bump = (bB * 0.6 + bC * 0.3) * relief + (bC * 0.10 + bD * 0.22) * nearK;
-              vec2 rs = sl + bB * 0.25 * relief + bC * 0.22 * relief; float slope = dot(rs, rs) + (dC.r - 0.5) * 0.05;
+              vec2 rs = sl + bB * 0.25 * relief + bC * 0.22 * relief; float slope = dot(rs, rs) + (dC.r - 0.5) * 0.05;${far ? ' { float up = smoothstep(15000.0, 90000.0, dst) * smoothstep(150.0, 1500.0, h); slope += up * (0.17 + (dA.g - 0.5) * 0.9 + (dA.r - 0.5) * 0.7 + (dB.r - 0.5) * 0.5); }' : ''} // from far off the small crags blur away, but their bare rock still shows
               float des = cov.b;
               // grass: lush in hollows, dry on ridges and exposed ground
               float dry = clamp(dA.r * 0.9 + dB.r * 0.55 - 0.42 - (geo.b - 0.59) * -0.6, 0.0, 1.0);
-              vec3 c = mix(vec3(0.085, 0.135, 0.040), vec3(0.215, 0.205, 0.085), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0) * 0.8);
+              vec3 c = mix(vec3(0.085, 0.135, 0.040), vec3(0.215, 0.205, 0.085), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0 + cold * 900.0) * 0.8);
               // farmland: a patchwork of fields, some split in two, with hedges between them and rows along them
               if (cov.g > 0.03) {
                 vec2 fp = (p + 130.0 * sin(p.yx * 0.00135 + 1.3) + 60.0 * sin(p.yx * vec2(0.0031, 0.0037))) / vec2(330.0, 250.0); vec2 fid = floor(fp), ff = fract(fp); float s1 = thash(fid + 3.1);
@@ -559,9 +568,9 @@
               float rk = smoothstep(0.20, 0.36, slope + smoothstep(700.0, 1700.0, h) * 0.10); 
               if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * dD.r; c = mix(c, rc, rk); rc *= 0.72 + 0.56 * dB.g; bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk; }
               // snow lies on high ground but slides off the steep faces
-              float sn = smoothstep(1180.0, 1620.0, h + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.26, 0.42, slope)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
+              float sn = smoothstep(1180.0, 1620.0, h + ${far ? '-250.0 + cold * 1900.0' : '0.0'} + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.26, 0.42, slope)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
               // beaches, darker where the waves reach
-              float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = max(smoothstep(2000.0, 6000.0, p.x), smoothstep(74000.0, 80000.0, max(abs(p.x), abs(p.y)))); // lakes and rivers have muddy, grown-over banks instead
+              float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = ${far ? '1.0 - cold * 0.6' : `texture2D(tOcean, uv).r`}; // lakes and rivers have muddy, grown-over banks instead
               c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - 0.45 * smoothstep(-4.4, -5.6, bh);
               float road = smoothstep(0.32, 0.5, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0); c = mix(c, vec3(0.10), road * 0.8); gRd = smoothstep(0.2, 0.6, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0) * (0.25 + lin.g); // the road itself is a mesh; this only carries it into the distance
               // far off, the thinned-out mesh is too coarse to hold a river: there the water is painted from the fine map
@@ -573,41 +582,42 @@
           .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vTp.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * uWx[' + (G.WX.S0 + 3) + '].rgb * (0.38 + 0.62 * gWx) * mix(vec3(0.10, 0.10, 0.08), vec3(0.17, 0.25, 0.38), gN.y * 0.5 + 0.5);');
       };
-      G.sunShadow(landMat);
-      this.land = new TR.Land(this.scene, hs, SIZE, landMat); heightU.value = this.land.tex;
+      G.sunShadow(landMat); const key = 'land' + (far ? 1 : 0); landMat.customProgramCacheKey = () => key; return landMat; };
+      this.land = new TR.Land(this.scene, hs, SIZE, makeLand(false)); heightU.value = this.land.tex;
+      this.abroad = new TR.Land(this.scene, null, LD.FS, makeLand(true), LD.patches());
       // Animated sea: two long swells plus scrolling ripples from the noise picture, shallows and surf from the height map.
       // It is laid only where there is water, so the GPU spends nothing on sea hidden under the land.
-      const seaMat = new T.MeshStandardMaterial({ color: 0x0d3f5e, roughness: 0.12, metalness: 0.5 });
       const seaU = this.seaU = { time: { value: 0 }, amp: { value: 1 } };
-      seaMat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, U, { uTime: seaU.time, uAmp: seaU.amp });
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      // far: the ocean beyond the home map. It is one sheet that closes round the whole planet, so it has no edge
+      const makeSea = (far) => { const seaMat = new T.MeshStandardMaterial({ color: 0x0d3f5e, roughness: 0.12, metalness: 0.5 }); seaMat.customProgramCacheKey = () => 'sea' + (far ? 1 : 0); seaMat.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, U, LD.U, { uTime: seaU.time, uAmp: seaU.amp });
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;' + LD.BEND).replace('#include <begin_vertex>', `#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; transformed = bend(transformed);`);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            varying vec3 vWp; uniform float uTime; uniform float uAmp; uniform sampler2D tDet; uniform sampler2D tGeo; uniform float uCloudT;
+            varying vec3 vWp; uniform vec2 uAnchor; uniform sampler2D tOcean; ${far ? LD.FAR + LD.GLOBE : ''} uniform float uTime; uniform float uAmp; uniform sampler2D tDet; uniform sampler2D tGeo; uniform float uCloudT;
             ${TR.CLOUDS}`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-            vec2 p = vWp.xz, guv = ${GUV}; float shore = texture2D(tGeo, guv).a; if (shore > 0.738) discard;`)
+            vec2 p = vWp.xz; ${far ? `float depth = max(abs(p.x), abs(p.y)) < ${(LD.FH - 2000).toFixed(1)} ? ${SEA.toFixed(1)} - farGround(p).x : 74.0; if (depth < -5.5) discard;`
+            : `float shore = texture2D(tGeo, ${GUV}).a; if (shore > 0.738) discard; float depth = (0.5 - shore) * 24.0; // metres of water`}`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             float sDist = length(vWp - cameraPosition), sFade = uAmp / (1.0 + sDist * 0.00016);
             vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = mat2(0.80, 0.60, -0.60, 0.80) * p * 0.029 + uTime * vec2(0.021, -0.017);
-            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3 + w1.r * 0.6), wl = texture2D(tDet, p * 0.00017 + 0.6);
+            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3 + w1.r * 0.6), wl = texture2D(tDet, p * 0.00017 + 0.6); if (sDist > 30000.0) wl = mix(wl, textureLod(tDet, p * 0.0000059 + 0.1, 0.0), smoothstep(30000.0, 160000.0, sDist) * 0.85);
             float ph1 = dot(p, vec2(0.0168, 0.0126)) + uTime * 0.9 + w1.r * 5.0, ph2 = dot(p, vec2(-0.0235, 0.0404)) + uTime * 1.3 + w1.g * 4.0;
             vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032 + (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
-            float depth = (0.5 - shore) * 24.0; // metres of water
-            depth = p.x * p.x > 9.1e9 || p.y * p.y > 9.1e9 ? 20.0 : max(depth, 0.0);
-            diffuseColor.rgb *= 0.72 + 0.56 * wl.r; diffuseColor.rgb = mix(mix(vec3(0.075, 0.16, 0.15), vec3(0.10, 0.30, 0.29), smoothstep(2000.0, 6000.0, p.x)), diffuseColor.rgb, smoothstep(0.0, 9.0, depth));
-            float open = max(smoothstep(2000.0, 6000.0, p.x), smoothstep(74000.0, 80000.0, max(abs(p.x), abs(p.y)))); sFade *= mix(0.45, 1.0, open); // lakes and rivers lie calmer than the sea
+            depth = max(depth, 0.0); float open = ${far ? '1.0' : `texture2D(tOcean, p / ${SIZE.toFixed(1)} + 0.5).r`}; vec4 gl = vec4(0.0);
+            diffuseColor.rgb *= 0.72 + 0.56 * wl.r; diffuseColor.rgb = mix(mix(vec3(0.075, 0.16, 0.15), vec3(0.10, 0.30, 0.29), open), diffuseColor.rgb, smoothstep(0.0, ${far ? '26.0' : '9.0'}, depth));
+            sFade *= mix(0.45, 1.0, open); // lakes and rivers lie calmer than the sea
             float cap = open * smoothstep(0.68, 0.84, w1.r * 0.45 + w2.g * 0.35 + (sin(ph1) * 0.5 + 0.5) * 0.28 + (wl.g - 0.5) * 0.3) * smoothstep(0.44, 0.62, w3.g * 0.45 + w2.r * 0.35 + w1.g * 0.2) * clamp(1.3 - sDist * 0.00022, 0.0, 1.0) * uAmp;
             float surf = (1.0 - smoothstep(0.5, 2.6, depth + (w2.r - 0.5) * 2.2 + sin(uTime * 0.55 + w1.r * 12.0) * 0.5)) * (0.45 + 0.55 * w3.g) * open;
-            cap = clamp(max(cap * 0.8, surf * 0.8), 0.0, 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.88), cap);`)
-          .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-sw.x * sFade * 1.7, 1.0, -sw.y * sFade * 1.7)), 0.0)).xyz);')
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.16 * clamp(sDist / 20000.0, 0.0, 1.0), 0.7, cap);')
-          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - cap;')
+            cap = clamp(max(cap * 0.8, surf * 0.8), 0.0, 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.88), cap);
+            ${far ? 'float beyond = smoothstep(620000.0, 780000.0, length(p)); if (beyond > 0.0) { gl = globeAt(p + (texture2D(tDet, p * 0.0000019).rg - 0.5) * 2.4e5 + (texture2D(tDet, p.yx * 0.000011).rg - 0.5) * 5.0e4, sDist); gl.a *= beyond; diffuseColor.rgb = mix(diffuseColor.rgb, gl.rgb, gl.a); }' : ''} // land and cloud on the rest of the planet`)
+          .replace('#include <normal_fragment_maps>', 'vec2 hq = p - uAnchor; float hl = length(hq), ha = hl > 40000.0 ? hl / 6371000.0 : 0.0; normal = normalize((viewMatrix * vec4(normalize(vec3(-sw.x * sFade * 1.7 * (1.0 - gl.a), cos(ha), -sw.y * sFade * 1.7 * (1.0 - gl.a)) + vec3(hq.x, 0.0, hq.y) * (sin(ha) / max(hl, 1.0))), 0.0)).xyz);')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.16 * clamp(sDist / 20000.0, 0.0, 1.0), 0.7, cap); roughnessFactor = mix(roughnessFactor, 1.0, gl.a);')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1.0 - cap) * (1.0 - gl.a);')
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float cs = cloudShade(vWp.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs * cs; }');
-      };
-      const sea = new T.Mesh(this.land.seaGeometry(SEA + 0.5, 420000), seaMat);
-      sea.position.y = SEA; sea.frustumCulled = false; sea.matrixAutoUpdate = false; sea.updateMatrix(); this.scene.add(sea);
+      }; return seaMat; };
+      [new T.Mesh(this.land.seaGeometry(SEA + 0.5), makeSea(false)), new T.Mesh(LD.oceanGeometry(), makeSea(true))].forEach((sea) => { sea.position.y = SEA; sea.frustumCulled = false; sea.matrixAutoUpdate = false; sea.updateMatrix(); this.scene.add(sea); });
     }
     // the grass of an airport and the open ground round the space center
     _nearField(x, z) {
@@ -616,6 +626,7 @@
     }
 
     rawHeight(x, z) {
+      if (x < -HALF || x > HALF || z < -HALF || z > HALF) return G.Lands.height(x, z);
       const fx = clamp((x + HALF) / CELL, 0, N - 0.001), fz = clamp((z + HALF) / CELL, 0, N - 0.001);
       const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, hs = this.heights, k = iz * (N + 1) + ix;
       // the same two triangles the GPU draws, so wheels meet the ground exactly where it is seen
@@ -1091,13 +1102,13 @@
     // Trees are planted around the camera as it moves, from the same forest map that colours the ground. Woods beyond their
     // reach are carried by the canopy pattern on the ground, so forests look full at any distance.
     _trees() {
-      const r = G.rng(99), cv = this.cover, CS = this.coverN;
+      const r = G.rng(99), CS = this.coverN;
       const plant = (x, z, rnd) => {
-        const jx = x + (rnd() - 0.5) * 150, jz = z + (rnd() - 0.5) * 150, i = (jx + HALF) / SIZE * CS | 0, j = (jz + HALF) / SIZE * CS | 0; if (i < 0 || j < 0 || i >= CS || j >= CS) return null;
-        const k = (j * CS + i) * 4, fo = cv[k] / 255, fa = cv[k + 1] / 255, des = cv[k + 2] / 255, t = rnd();
+        const jx = x + (rnd() - 0.5) * 150, jz = z + (rnd() - 0.5) * 150, LD = G.Lands, home = Math.abs(jx) < HALF && Math.abs(jz) < HALF && Math.abs(x) < HALF && Math.abs(z) < HALF, S = home ? SIZE : LD.FS, cv = home ? this.cover : LD.cover, i = (jx / S + 0.5) * CS | 0, j = (jz / S + 0.5) * CS | 0; if (i < 0 || j < 0 || i >= CS || j >= CS) return null;
+        const k = (j * CS + i) * 4, fo = cv[k] / 255, cold = home ? 0 : cv[k + 1] / 255, fa = home ? cv[k + 1] / 255 : 0, des = cv[k + 2] / 255, t = rnd();
         if (des > 0.6 || t > (fo > 0.35 ? 0.35 + fo : 0.045 + 0.02 * fa) * (1 - des)) return null;
-        const h = this.rawHeight(x, z); if (h < -0.6 || h > 1350 || this._keepOff(x, z) || this.surfaceAt(x, z) !== 'grass') return null;
-        const con = h > 420 || vnoise(x / 6000 + 2, z / 6000) > 0.56 ? 0 : 1, wood = fo > 0.35, size = wood ? 27 + rnd() * 12 : 11 + rnd() * 8;
+        const h = this.rawHeight(x, z); if (h < -0.6 || h > 1350 - cold * 1500 || (home && this._keepOff(x, z)) || this.surfaceAt(x, z) !== 'grass') return null;
+        const con = h > 420 - cold * 900 || vnoise(x / 6000 + 2, z / 6000) > 0.56 ? 0 : 1, wood = fo > 0.35, size = wood ? 27 + rnd() * 12 : 11 + rnd() * 8;
         return [size * (h > 1000 ? 0.75 : 1), (wood ? 0 : 4) + con + (rnd() < 0.5 ? 2 : 0)];
       };
       this.trees = new TR.Trees(this.scene, (x, z) => this.groundHeight(x, z), plant, this.parkTrees || []); this.treeChunks = [];
@@ -1307,9 +1318,9 @@
     }
 
     // last thing before a frame is drawn: choose the ground patches this camera needs
-    view(camera) { this.land.update(camera); }
+    view(camera, dens) { const y = Math.max(camera.position.y, 1), far = 3.3 / dens / G.airK(y, 0); this.land.update(camera, far); this.abroad.update(camera, far); }
     // how far the finest ground and the trees reach, from the graphics settings
-    setDetail(viewKm, fx) { this.land.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
+    setDetail(viewKm, fx) { this.land.range = this.abroad.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 
     // ---------- minimap
     _map() {
@@ -1325,6 +1336,7 @@
       }
       const tmp = document.createElement('canvas'); tmp.width = tmp.height = 384; tmp.getContext('2d').putImageData(img, 0, 0);
       x.imageSmoothingEnabled = true; x.drawImage(tmp, 0, 0, S, S);
+      this.mapFar = G.Lands.mapCanvas((a, b) => this.rawHeight(a, b), desertF); this.mapFarSpan = G.Lands.FS;
       const mx = (wx) => (wx - this.mapX0) * this.mapScale, mz = (wz) => (wz - this.mapZ0) * this.mapScale;
       this.mx = mx; this.mz = mz;
       x.fillStyle = '#ffb13a'; x.fillRect(mx(PAD.x) - 2, mz(PAD.z) - 2, 4, 4);
