@@ -425,7 +425,7 @@
       this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
       G.buildCity(this); this._roads();
       this._batch();
-      this._trees(); this._scenery();
+      this._trees(); this._scenery(); this.devhouse = new G.DevHouse(this);
       this._map();
     }
 
@@ -792,6 +792,15 @@
       return b;
     }
 
+    // something solid that no blast, crash or falling tower can hurt; it draws itself
+    addShielded(o) {
+      const b = Object.assign({ mesh: null, bm: null, rg: null, top: o.h, vol: 0, hp: Infinity, maxHp: Infinity, alive: true, scorched: false, value: 0, kind: 'bld', shield: true }, o);
+      for (let ix = Math.floor((b.x - b.hw) / 250); ix <= Math.floor((b.x + b.hw) / 250); ix++) for (let iz = Math.floor((b.z - b.hd) / 250); iz <= Math.floor((b.z + b.hd) / 250); iz++) {
+        const k = ix + ',' + iz; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(b);
+      }
+      return b;
+    }
+
     // Buildings are merged into one mesh per 700 m cell (two, in fact: the bulk, and a layer of small parts that is only
     // drawn up close), so a city costs a few dozen draw calls instead of thousands. A building keeps its vertex range and is
     // lifted out into a mesh of its own the moment it has to move.
@@ -910,7 +919,7 @@
     // glass bursting off every facade within R of p, as the pressure wave reaches it
     shatter(p, R, amount) {
       const fx = G.fx; if (!fx) return; const q = clamp(fx.quality || 1, 0.35, 1.5) * (amount || 1); let left = Math.round(2600 * q); const near = [];
-      this.forNear(p.x, p.z, R, (b) => { const d = Math.hypot(Math.max(Math.abs(p.x - b.x) - b.hw, 0), Math.max(p.y - b.h, 0), Math.max(Math.abs(p.z - b.z) - b.hd, 0)); if (d < R && (b.alive || b.falling)) near.push([d, b]); });
+      this.forNear(p.x, p.z, R, (b) => { if (b.shield) return; const d = Math.hypot(Math.max(Math.abs(p.x - b.x) - b.hw, 0), Math.max(p.y - b.h, 0), Math.max(Math.abs(p.z - b.z) - b.hd, 0)); if (d < R && (b.alive || b.falling)) near.push([d, b]); });
       near.sort((a, b) => a[0] - b[0]); if (near.length > 40) near.length = 40;
       near.forEach((e) => { const b = e[1], want = Math.min(left, Math.round(R * R * 0.32 * q * (1 - e[0] / R))); let got = 0; if (want < 1) return;
         this._shed(b, want * 7, (x, y, z, nx, ny, nz, c) => { const d = Math.hypot(x - p.x, y - p.y, z - p.z); if (d > R || Math.random() > 1.15 - d / R) return; const k = 1 - d / R, s = 4 + 24 * k * Math.random(), ix = (x - p.x) / (d + 1), iy = (y - p.y) / (d + 1), iz = (z - p.z) / (d + 1);
@@ -927,6 +936,7 @@
         const dx = Math.max(Math.abs(p.x - b.x) - b.hw, 0), dz = Math.max(Math.abs(p.z - b.z) - b.hd, 0), dy = Math.max(p.y - b.h, 0);
         const d = Math.hypot(dx, dz, dy);
         if (d > radius) return;
+        if (b.shield) { out.shield = b.name; return; }
         const f = 1 - d / radius;
         b.hp -= power * 4 * f * f;
         if (b.hp <= 0) {
@@ -950,7 +960,7 @@
 
     // from: blast position; tall slender buildings hit off-centre may topple away from it
     destroy(b, delay, from) {
-      if (!b.alive) return;
+      if (!b.alive || b.shield) return;
       b.alive = false; b.falling = true; this._panes(b); this._detach(b);
       if (!b.airport) this.destroyedCount++;
       if (b.kind === 'sam' && b.sam) b.sam.alive = false;
@@ -970,6 +980,7 @@
     update(dt, cam) {
       const fx = G.fx;
       if (this.seaU) this.seaU.time.value += dt;
+      this.devhouse.update(dt, cam);
       this.now += dt; HU.uNow.value = this.now; if (cam && (this.hitT -= dt) <= 0) { this.hitT = 0.4; this._hitUniforms(cam); }
       if (this.collapsing.length) this.farDirty = true;
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,

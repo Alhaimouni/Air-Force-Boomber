@@ -234,6 +234,7 @@
     flame(x, y, z, size, vx, vy, vz) { this.fire.spawn(x, y, z, vx || 0, vy || 0, vz || 0, 0.5, size, size * 2, 1, 0.6, 0.2, 0.9, 1, 0); }
 
     addEmitter(e) {
+      if (!e.mush && G.devGuard(e.x, e.z)) return; // nothing keeps burning at the devhouse
       e.t = 0; e.acc = 0; this.emitters.push(e);
       if (this.emitters.length > 80) { const i = this.emitters.findIndex((x) => !x.mush); if (i >= 0) this.emitters.splice(i, 1); }
     }
@@ -243,6 +244,7 @@
       m.position.set(p.x, Math.max(p.y, 1), p.z); this.scene.add(m); this.rings.push({ m, r: 2, maxR, speed, o: opacity || 0.5 });
     }
     decal(p, r) {
+      if (G.devGuard(p.x, p.z, r * 0.8)) return; // nor is its garden scorched
       const m = new T.Mesh(this.decalGeo, this.decalMat); m.position.set(p.x, (G.game.world ? G.game.world.groundHeight(p.x, p.z) : 0) + 0.45, p.z); m.rotation.y = Math.random() * 6.28; m.scale.set(r, 1, r); m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m);
       this.decals.push(m); if (this.decals.length > 160) this.scene.remove(this.decals.shift());
     }

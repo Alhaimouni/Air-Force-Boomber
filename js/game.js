@@ -487,13 +487,14 @@
     }
     hitSubs(p, R);
     if (res.penalty) earn(-res.penalty, 'You hit your own base');
+    if (res.shield) msg('The ' + res.shield + ' cannot be destroyed', 'big');
     if (res.money) {
       const mult = b.def.nuke ? 0.04 : Math.min(2.5, 1 + 0.06 * Math.max(0, res.destroyed - 1));
       const txt = res.destroyed ? res.destroyed + (res.destroyed === 1 ? ' building' : ' buildings') + ' destroyed' + (mult > 1.01 ? '  ×' + mult.toFixed(2) + ' combo' : '') : res.damaged + ' damaged';
       earn(Math.round(res.money * mult * (b.ally ? 0.3 : 1) / 100) * 100, txt + (b.ally ? ' by your wingman' : ''));
       if (!b.ally && save.flareRefill && g.spec.flares && res.names.indexOf('SAM site') >= 0 && g.flares < g.spec.flares) { g.flares = g.spec.flares; msg('Flares refilled', ''); }
       res.names.slice(0, 3).forEach((n) => msg(n + ' destroyed', 'big'));
-    } else if (!res.penalty && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
+    } else if (!res.penalty && !res.shield && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
   }
   function updateBombs(dt) {
     for (let i = g.bombs.length - 1; i >= 0; i--) {
@@ -1059,6 +1060,7 @@
     G.fx.wreck.spawn(g.model, s.span, s.length, f.vel, -0.07, 13, 5); // what does not go in falls down the face
     G.audio.explosion(camera.position.distanceTo(f.pos), clamp(1 + Math.sqrt(mass / 12000) * 0.35, 1.2, 2.6));
     w.blast(f.pos, 12 + s.span * 0.25, 0.35); // windows and small structures right at the point of entry
+    if (b.shield) { msg('The ' + b.name + ' does not have a scratch on it', 'big'); return; }
     if (!b.alive) return;
     b.hp -= Math.sqrt(mass / 12000) * (V / 150) * 1.1;
     if (b.hp <= 0) w.destroy(b, tall ? 3 + Math.random() * 3 : 0.35, tall ? null : f.pos); // a tower stands for a few seconds before it goes
