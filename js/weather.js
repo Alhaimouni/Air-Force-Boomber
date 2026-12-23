@@ -2,7 +2,7 @@
 //  - looks: every surface already goes through the fog step of its shader, so that is where a cell absorbs light. The path of
 //    the view ray through each cell is worked out exactly, so rain curtains, fog banks and cloud interiors need no extra
 //    geometry, can be flown through, and cost next to nothing when the sky is clear. That sum is done once a frame for a coarse
-//    grid of points filling the view (112 x 64 directions, 32 distances); surfaces then only look the answer up
+//    grid of points filling the view (80 x 45 directions, 24 distances); surfaces then only look the answer up
 //  - air: wind that grows with height, turbulence, and in storms an updraft beside a microburst that spreads out at the ground
 //  - numbers: visibility follows the rain rate (Atlas), fog is set by its visibility (Koschmieder), drops fall at 9 m/s
 (function () {
@@ -15,7 +15,7 @@
   const NU = 4 + MAX * 3, U = Array.from({ length: NU }, () => new T.Vector4()), WU = { value: U }, SC = T.ShaderChunk;
   // last three: rows that turn a direction from the eye into a place on the screen
   U[0].z = 1;
-  const GX = 112, GY = 64, GZ = 32, COLS = 8, D0 = 40, D1 = 160000, fl = (v) => v.toFixed(1); // the grid of points, packed as a sheet of 8 x 4 tiles, one per distance; fog has a second such sheet above the first
+  const GX = 80, GY = 45, GZ = 24, COLS = 8, D0 = 40, D1 = 160000, fl = (v) => v.toFixed(1); // the grid of points, packed as a sheet of 8 x 3 tiles, one per distance; fog has a second such sheet above the first
   const grid = new T.WebGLRenderTarget(GX * COLS, GY * GZ / COLS * 2, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
   const WT = { value: [grid.texture] }; // in a list, because three.js copies a bare texture for each material
   SC.common += `
@@ -98,7 +98,7 @@
     camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, P = camera.projectionMatrix.elements, u = fillMat.uniforms, n = NU - 3;
     u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.vx.value.set(e[0], e[1], e[2]).multiplyScalar(1 / P[0]); u.vy.value.set(e[4], e[5], e[6]).multiplyScalar(1 / P[5]); u.vz.value.set(-e[8], -e[9], -e[10]);
     U[n].set(e[0] * P[0], e[1] * P[0], e[2] * P[0], 0); U[n + 1].set(e[4] * P[5], e[5] * P[5], e[6] * P[5], 0); U[n + 2].set(-e[8], -e[9], -e[10], fog ? 1 : 0);
-    const t = R.getRenderTarget(); R.setRenderTarget(grid); R.render(fillScene, fillCam); R.setRenderTarget(t);
+    grid.scissorTest = !fog; grid.scissor.set(0, 0, GX * COLS, GY * GZ / COLS); const t = R.getRenderTarget(); R.setRenderTarget(grid); R.render(fillScene, fillCam); R.setRenderTarget(t);
   }
 
   // ---------- rain that streaks past the camera: one draw call, moved entirely by the GPU

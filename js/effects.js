@@ -34,7 +34,7 @@
       vC = iC; vM = vec3(iM.z, iM.w, iP.w); vec4 mv = viewMatrix * vec4(iP.xyz, 1.0); vec2 o = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * iP.w * 0.5;
       mv.xy += o; vY = iP.y + o.y * viewMatrix[1][1] - ground; vD = -mv.z; gl_Position = projectionMatrix * mv;
       vWx = vec3(0.0); if (uWx[0].x > 0.5) { vec3 wd = iP.xyz - cameraPosition; vWx = wxPath(cameraPosition, wd, cloud > 0.5 ? uWx[0].y : 1.0); }
-      if (cloud > 0.5 && iP.w > 1500.0) { vC.a *= smoothstep(0.3, 0.8, vD / iP.w); if (vC.a < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // storm clouds thin out as you enter them: the haze takes over
+      if (cloud > 0.5 && iP.w > 1500.0) { vC.a *= smoothstep(0.3, 0.8, vD / iP.w); if (vC.a < 0.01 || vWx.y > 0.975) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // storm clouds thin out as you enter them: the haze takes over
         for (int i = 0; i < 6; i++) { if (float(i) >= uWx[0].x) break; vec4 A = uWx[1 + i * 3]; float fl = uWx[3 + i * 3].w; if (fl > 0.0) { vec2 q = (iP.xz - A.xy) / A.z; vC.rgb += vec3(0.3, 0.34, 0.44) * fl * max(0.0, 1.0 - dot(q, q) * 0.8); } } }
       #include <logdepthbuf_vertex>
     }`;
