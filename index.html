@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=38">
+<link rel="stylesheet" href="css/style.css?v=39">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -60,6 +60,15 @@
       <button id="btnStart" class="start">Start</button>
     </div>
   </section>
+  <section class="panel hidden" id="wingTest" aria-label="Wing test">
+    <div class="step">Wing test</div>
+    <div class="wtNote" id="wtNote" aria-live="polite"></div>
+    <div class="wtBtns" id="wtViews" role="group" aria-label="View"><button data-v="all" class="on">Whole</button><button data-v="left">Left</button><button data-v="right">Right</button><button data-v="tail">Tail</button><button data-v="top">Above</button></div>
+    <div id="wtRows"></div>
+    <div class="wtBtns two"><button id="wtAuto">Run full test</button><button id="wtZero">Reset all</button></div>
+    <p class="wtKeys">W S elevators · A D ailerons · Q E rudder · F flaps · hold B air brakes. A joystick works too.</p>
+    <button id="wtClose" class="wide">Done</button>
+  </section>
   <button id="btnPrev" class="nav" aria-label="Previous aircraft">&#9664;</button>
   <button id="btnNext" class="nav" aria-label="Next aircraft">&#9654;</button>
   <section class="card">
@@ -69,6 +78,7 @@
     <div class="stats" id="hStats"></div>
     <div class="price" id="hPrice"></div>
     <button id="btnBuy" class="buy wideBuy"></button>
+    <button id="btnTest" class="wide">Test and move the wings</button>
     <div id="hBars"></div>
     <h3>Loadout</h3>
     <ul id="hWeapons"></ul>
@@ -82,7 +92,6 @@
       <label class="sand sel" id="pFinishRow">Finish <select id="pFinish"></select></label>
       <label class="sand sel" id="pGlassRow">Canopy tint <select id="pGlass"></select></label>
       <div class="swatches" id="pSw"></div>
-      <button id="btnTest" class="wide">Test flaps, air brakes and controls</button>
     </details>
     <div class="extras">
       <label class="sand"><input type="checkbox" id="sandbox"> Sandbox: unlock every aircraft</label>
@@ -91,6 +100,7 @@
       <button id="btnResetCity" class="link">Rebuild the cities</button>
     </div>
   </section>
+  <div id="wtTip" class="hidden"></div>
   <footer>1–4 mode · ◀ ▶ aircraft · drag to look around · wheel to zoom · Enter to start</footer>
 </div>
 
@@ -151,24 +161,25 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=38"></script>
-<script src="js/data.js?v=38"></script>
-<script src="js/physics.js?v=38"></script>
-<script src="js/airframe.js?v=38"></script>
-<script src="js/fleet.js?v=38"></script>
-<script src="js/cockpit.js?v=38"></script>
-<script src="js/models.js?v=38"></script>
-<script src="js/render.js?v=38"></script>
-<script src="js/weather.js?v=38"></script>
-<script src="js/terrain.js?v=38"></script>
-<script src="js/world.js?v=38"></script>
-<script src="js/city.js?v=38"></script>
-<script src="js/devhouse.js?v=38"></script>
-<script src="js/shatter.js?v=38"></script>
-<script src="js/effects.js?v=38"></script>
-<script src="js/audio.js?v=38"></script>
-<script src="js/hud.js?v=38"></script>
-<script src="js/joystick.js?v=38"></script>
-<script src="js/game.js?v=38"></script>
+<script src="lib/three.min.js?v=39"></script>
+<script src="js/data.js?v=39"></script>
+<script src="js/physics.js?v=39"></script>
+<script src="js/airframe.js?v=39"></script>
+<script src="js/fleet.js?v=39"></script>
+<script src="js/cockpit.js?v=39"></script>
+<script src="js/models.js?v=39"></script>
+<script src="js/render.js?v=39"></script>
+<script src="js/hangar.js?v=39"></script>
+<script src="js/weather.js?v=39"></script>
+<script src="js/terrain.js?v=39"></script>
+<script src="js/world.js?v=39"></script>
+<script src="js/city.js?v=39"></script>
+<script src="js/devhouse.js?v=39"></script>
+<script src="js/shatter.js?v=39"></script>
+<script src="js/effects.js?v=39"></script>
+<script src="js/audio.js?v=39"></script>
+<script src="js/hud.js?v=39"></script>
+<script src="js/joystick.js?v=39"></script>
+<script src="js/game.js?v=39"></script>
 </body>
 </html>

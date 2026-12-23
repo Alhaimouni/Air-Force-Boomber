@@ -131,3 +131,18 @@ details#paintBox summary { cursor: pointer; font-size: 12px; letter-spacing: 0.1
 .padBar { position: relative; width: 100px; height: 8px; background: #1b222a; border: 1px solid #3a4550; } .padBar b { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; background: #6dff8f; }
 .padInv { font-size: 13px; color: #a9b6c2; white-space: nowrap; } .box .padHint { margin: 8px 0 0; font-size: 13px; }
 #padReset { margin-top: 12px; width: 100%; } #btnPad { text-align: left; }
+
+/* wing test in the hangar */
+#wingTest .wtNote { min-height: 36px; font-size: 13px; line-height: 1.4; color: #c4cfd9; }
+.wtBtns { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 6px; } .wtBtns button { flex: 1 0 auto; padding: 6px 7px; font-size: 12px; background: #161c23; color: #e8edf2; border: 1px solid #2f3944; cursor: pointer; }
+.wtBtns button:hover { background: #28323d; } .wtBtns button.on { background: #1b3352; border-color: #3b8cf0; } .wtBtns.two { margin-top: 14px; } .wtBtns.two button { padding: 9px 8px; font-size: 13.5px; } #wtAuto { background: #1f6fd0; border-color: #3b8cf0; font-weight: 600; } #wtAuto:hover { background: #2a80e6; }
+.wtRow { margin-top: 11px; } .wtRow label { display: flex; justify-content: space-between; font-size: 13.5px; } .wtRow b { font-weight: 600; } .wtRow em { font: 13px Consolas, monospace; color: #6dff8f; }
+.wtRow input { width: 100%; margin: 5px 0 0; accent-color: #3b9cff; cursor: pointer; } .wtRow .ends { display: flex; justify-content: space-between; font-size: 11.5px; color: #9aa8b5; }
+.wtKeys { font-size: 12px; line-height: 1.5; color: #9aa8b5; margin: 8px 0 0; }
+.wtBtns button:focus-visible, .wtRow input:focus-visible, button.wide:focus-visible { outline: 2px solid #6dff8f; outline-offset: 1px; }
+#wtTip { position: fixed; pointer-events: none; padding: 4px 9px; font: 13px Consolas, monospace; color: #dfffe8; background: rgba(8, 12, 16, 0.85); border-left: 3px solid #3dff86; white-space: pre; }
+body.grab #hud { cursor: grab; } body.grab #hud:active { cursor: grabbing; }
+.card > button.wide { margin: 10px 0 12px; }
+#hangar::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 110px; pointer-events: none; background: linear-gradient(rgba(8, 11, 15, 0.72), rgba(8, 11, 15, 0)); }
+#hangar header span, #hangar footer { color: #dbe4ec; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.7); } #hangar header h1 { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+#topbar { z-index: 9; }
