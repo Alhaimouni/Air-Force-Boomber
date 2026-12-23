@@ -193,8 +193,10 @@
     constructor(scene, heightAt, plant, fixed) {
       this.heightAt = heightAt; this.plant = plant; this.scene = scene; this.far = { value: 4600 }; this.has = new Float64Array(GRID * GRID).fill(NaN); this.hasZ = new Float64Array(GRID * GRID).fill(NaN); this.count = new Uint16Array(GRID * GRID); this.live = 0;
       this.mat = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, fog: true, uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.fog), { tTree: { value: treeAtlas() }, tDet: TR.U.tDet, uCloudT: TR.U.uCloudT, uSun: { value: G.SUN }, uFar: this.far }) });
-      this.roam = this._mesh(GRID * GRID * PER); this.park = this._mesh(Math.max(1, fixed.length));
-      fixed.forEach((p, i) => { this.park.P.array.set([p[0], heightAt(p[0], p[1]) - 0.3, p[1], p[2] * 13], i * 4); this.park.V.array.set([5 + (i % 2) * 2, (i * 0.618) % 1], i * 2); });
+      this.roam = this._mesh(GRID * GRID * PER); 
+// park trees never move: one batch per city, drawn only when that city is near
+      const by = new Map(); fixed.forEach((p) => { let b = 0, bd = 1e12; G.CITIES.forEach((c, i) => { const q = (c.x - p[0]) * (c.x - p[0]) + (c.z - p[1]) * (c.z - p[1]); if (q < bd) { bd = q; b = i; } }); if (!by.has(b)) by.set(b, []); by.get(b).push(p); });
+      this.parks = []; by.forEach((list, b) => { const k = this._mesh(list.length), c = G.CITIES[b]; k.x = c.x; k.z = c.z; k.r = 0; list.forEach((p, i) => { k.r = Math.max(k.r, Math.hypot(p[0] - c.x, p[1] - c.z)); k.P.array.set([p[0], heightAt(p[0], p[1]) - 0.3, p[1], p[2] * 13], i * 4); k.V.array.set([5 + (i % 2) * 2, (i * 0.618) % 1], i * 2); }); this.parks.push(k); });
     }
     _mesh(n) {
       const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-0.5, -1, 0, 0.5, -1, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -203,7 +205,7 @@
     }
     // squares that come into reach replace the ones left behind; a few a frame, or all at once after a jump
     update(cam) {
-      const on = cam.y - Math.max(0, this.heightAt(cam.x, cam.z)) < this.far.value; this.park.m.visible = on; this.roam.m.visible = on && this.live > 0; if (!on) return;
+      const on = cam.y - Math.max(0, this.heightAt(cam.x, cam.z)) < this.far.value; for (let i = 0; i < this.parks.length; i++) { const k = this.parks[i]; k.m.visible = on && Math.hypot(cam.x - k.x, cam.z - k.z) < k.r + this.far.value; } this.roam.m.visible = on && this.live > 0; if (!on) return;
       const cx = Math.floor(cam.x / CELL - GRID / 2 + 0.5), cz = Math.floor(cam.z / CELL - GRID / 2 + 0.5); if (cx === this.cx && cz === this.cz && !this.todo) return;
       let left = this.cx === undefined || Math.abs(cx - this.cx) > 3 || Math.abs(cz - this.cz) > 3 ? 1e9 : 12; this.cx = cx; this.cz = cz; this.todo = false; const { P, V } = this.roam;
       P.clearUpdateRanges(); V.clearUpdateRanges(); let n = 0;

@@ -555,13 +555,14 @@
               // desert: sand and gravel plains, pale dry wadis where water once ran, wind ripples
               if (des > 0.01) {
                 vec3 sd = mix(vec3(0.47, 0.335, 0.190), vec3(0.36, 0.235, 0.125), smoothstep(0.3, 0.7, dA.r + (dB.r - 0.5) * 0.5)); sd = mix(sd, sd * vec3(0.70, 0.68, 0.68), smoothstep(0.48, 0.72, dB.r * 0.6 + dA.g * 0.5) * 0.8);
-                float wv = abs(texture2D(tDet, p * 0.000105 + 0.13).r * 2.0 - 1.0) + (dB.r - 0.5) * 0.05, wadi = 1.0 - smoothstep(0.012, 0.045, wv); sd = mix(sd, vec3(0.53, 0.43, 0.29), wadi * 0.6);
+                float wv = abs(dA.r * 2.0 - 0.9) + (dB.r - 0.5) * 0.05, wadi = 1.0 - smoothstep(0.012, 0.045, wv); sd = mix(sd, vec3(0.53, 0.43, 0.29), wadi * 0.6);
                 float scrub = smoothstep(0.70, 0.80, dC.r + dD.r * 0.25 - 0.1 + smoothstep(0.12, 0.02, wv) * 0.12) * (1.0 - wadi); sd = mix(sd, vec3(0.13, 0.13, 0.065), scrub * 0.55);
                 sd *= 1.0 + sin(dot(p, vec2(0.34, 0.2)) + dB.r * 26.0) * 0.045 * nearK;
                 // settled land near towns and roads: small walled plots, some planted, some ploughed, dirt lanes between
+                if (lin.g > 0.02) {
                 vec2 pp = p / 105.0 + sin(p.yx * 0.0041) * 0.22; vec2 pid = floor(pp), pf = fract(pp); float ph = thash(pid), ph2 = thash(pid + 31.7), planted = step(ph, lin.g * 0.62);
                 vec3 plot = ph2 < 0.3 ? mix(vec3(0.075, 0.115, 0.034), vec3(0.13, 0.165, 0.052), thash(pid + 5.1)) : ph2 < 0.55 ? vec3(0.18, 0.17, 0.08) : ph2 < 0.8 ? vec3(0.23, 0.155, 0.09) : vec3(0.34, 0.26, 0.15);
-                vec2 pe = min(pf, 1.0 - pf); plot = mix(vec3(0.38, 0.30, 0.19), plot * (0.85 + 0.3 * dC.r), smoothstep(0.0, 0.05, min(pe.x, pe.y))); sd = mix(sd, plot, planted * 0.85);
+                vec2 pe = min(pf, 1.0 - pf); plot = mix(vec3(0.38, 0.30, 0.19), plot * (0.85 + 0.3 * dC.r), smoothstep(0.0, 0.05, min(pe.x, pe.y))); sd = mix(sd, plot, planted * 0.85); }
                 c = mix(c, sd, des);
               }
               c *= 0.72 + 0.32 * dC.r + 0.24 * mix(0.5, dD.g, nearK);
