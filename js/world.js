@@ -78,7 +78,7 @@
   // land cover: where forests and farmland sit (shared by the ground shader and tree placement)
   function forestF(x, z) {
     const f = fbm(x / 2300 + 9, z / 2300 + 3, 3) * 0.75 + fbm(x / 700, z / 700 + 5, 2) * 0.25;
-    return smoothstep(0.53, 0.63, f) * (1 - desertF(x, z));
+    return smoothstep(0.5, 0.62, f) * (1 - desertF(x, z));
   }
   function farmF(x, z, fo) {
     return (1 - smoothstep(0.02, 0.3, flatMask(x, z))) * (1 - desertF(x, z)) * (1 - fo) * smoothstep(0.3, 0.45, fbm(x / 5200 + 31, z / 5200 + 7, 2));
@@ -366,24 +366,6 @@
   }
   G.makeSky = makeSky;
 
-  function grassTexture() {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const x = c.getContext('2d'); const r = G.rng(7);
-    x.fillStyle = '#b9b9b9'; x.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 26000; i++) {
-      const v = 150 + Math.floor(r() * 90);
-      x.fillStyle = `rgba(${v},${v},${v},0.5)`;
-      x.fillRect(r() * 512, r() * 512, 1 + r() * 3, 1 + r() * 3);
-    }
-    for (let i = 0; i < 60; i++) {
-      const v = 150 + Math.floor(r() * 80);
-      x.fillStyle = `rgba(${v},${v},${v},0.18)`;
-      x.beginPath(); x.ellipse(r() * 512, r() * 512, 20 + r() * 60, 20 + r() * 60, 0, 0, 7); x.fill();
-    }
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
-    return t;
-  }
-
   function runwayTexture() {
     const W = 256, H = 4096, c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d'), r = G.rng(3);
@@ -414,7 +396,7 @@
   }
 
   // ---------- World
-  const N = 384, SIZE = 192000, HALF = SIZE / 2, CELL = SIZE / N;
+  const TR = G.Terrain, N0 = 384, N = TR.N, SIZE = 192000, HALF = SIZE / 2, CELL = SIZE / N;
   const PAD = G.PAD = { name: 'Space Center', x: 4300, z: 1500 };
   const SEA = G.SEA = -6;
   // aircraft carrier: bow points north (-z); deck outline in local x,z
@@ -445,193 +427,214 @@
       this._map();
     }
 
+    // where the rivers and highways run (lines on the map, in metres)
+    _paths() {
+      const V = (x, z) => new T.Vector3(x, 0, z);
+      const wiggle = (ax, az, bx, bz, amp, seed) => { // a meandering course that keeps clear of cities and airports
+        const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l, n = Math.ceil(l / 450), ctl = [];
+        for (let s = 0; s <= n; s++) { const t = s / n, e = Math.sin(t * Math.PI), o = e * amp * (vnoise(seed + t * 4.3, seed * 1.7) - 0.5) * 2 + Math.min(1, e * 4) * 620 * (fbm(t * l / 2100 + seed * 9, seed * 3.1, 2) - 0.5) * 2; ctl.push(V(ax + dx * t + nx * o, az + dz * t + nz * o)); }
+        for (let k = 0; k < 6; k++) {
+          ctl.forEach((p) => {
+            CITIES.forEach((c) => { const R = c.r + 1100, ex = p.x - c.x, ez = p.z - c.z, q = Math.hypot(ex, ez); if (q < R) { p.x = c.x + ex / q * R; p.z = c.z + ez / q * R; } });
+            AIRPORTS.forEach((a) => { const ex = p.x - a.x - 200, ez = (p.z - a.z) * 0.42, q = Math.hypot(ex, ez); if (q < 1750) { p.x = a.x + 200 + ex / q * 1750; p.z = a.z + ez / q * 1750 / 0.42; } });
+            const ex = p.x - PAD.x, ez = p.z - PAD.z, q = Math.hypot(ex, ez); if (q < 1900) { p.x = PAD.x + ex / q * 1900; p.z = PAD.z + ez / q * 1900; }
+          });
+          if (k < 5) for (let i = 1; i < ctl.length - 1; i++) { ctl[i].x = (ctl[i - 1].x + ctl[i].x * 2 + ctl[i + 1].x) / 4; ctl[i].z = (ctl[i - 1].z + ctl[i].z * 2 + ctl[i + 1].z) / 4; }
+        }
+        return ctl;
+      };
+      const L = LAKES, rivers = this.rivers = [[0, 1], [1, 6], [2, 3], [2, 5], [4, 11], [6, 7], [3, 10]].map((p, i) => wiggle(L[p[0]].x, L[p[0]].z, L[p[1]].x, L[p[1]].z, 2600, i + 2)); // lake to lake, and out to the sea
+      rivers.push(wiggle(L[0].x, L[0].z, 9000, -26000, 2200, 31), wiggle(L[1].x, L[1].z, 8500, 9000, 3000, 37), wiggle(L[4].x, L[4].z, 9500, -52000, 2600, 41));
+      rivers.push(wiggle(-57200, 15500, L[12].x, L[12].z - 1500, 1100, 53)); // the River Jordan runs down to the Dead Sea
+      const cityXY = (n) => { if (typeof n !== 'string') return n; const c = CITIES.find((q) => q.name === n); return [c.x, c.z]; };
+      this.roadPaths = [['New York', 'Westfield'], ['Westfield', 'Paris'], ['New York', 'Northpoint'], ['Northpoint', 'London'], ['London', 'Paris'], ['Westfield', 'Cairo'], ['Cairo', 'Dubai'], ['Cairo', 'Amman'], ['Paris', 'Amman']]
+        .concat([['London', 'Amman'], ['Northpoint', 'Paris'], ['Dubai', 'New York']])
+        .concat([['Amman', 'Zarqa'], ['Amman', 'Jerash'], ['Jerash', 'Irbid'], ['Zarqa', 'Irbid'], ['Amman', 'Madaba'], ['Madaba', 'Petra'], ['Amman', [-42500, 40300]], ['Petra', 'Cairo'], ['Zarqa', 'Cairo'], ['Irbid', 'Westfield'], ['Paris', 'Westfield'], ['London', 'New York']]).map((p, i) => {
+          const a = cityXY(p[0]), b = cityXY(p[1]), n = 12, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l, ctl = [];
+          for (let s = 0; s <= n; s++) { const t = s / n, o = Math.sin(t * Math.PI) * Math.min(1700, l * 0.13) * (vnoise(i * 3 + 60 + t * 4.3, (i * 3 + 60) * 1.7) - 0.5) * 2; ctl.push(V(a[0] + dx * t + nx * o, a[1] + dz * t + nz * o)); }
+          return new T.CatmullRomCurve3(ctl).getSpacedPoints(Math.ceil(l / 110));
+        });
+    }
+
+    // the shape of the land: broad ranges, then river gorges, then erosion that drains into them, then road cuttings
+    _heights() {
+      const M = N0 * 2, a0 = N0 + 1, am = M + 1, a = N + 1, c0 = SIZE / N0, cm = SIZE / M;
+      let h = new Float32Array(a0 * a0); for (let j = 0; j < a0; j++) for (let i = 0; i < a0; i++) h[j * a0 + i] = rawH(i * c0 - HALF, j * c0 - HALF);
+      h = TR.refine(h, N0);
+      // broken, ridged relief, stronger the higher the land
+      for (let j = 0; j < am; j++) for (let i = 0; i < am; i++) { const k = j * am + i, e = h[k]; if (e < 1) continue; const x = i * cm - HALF, z = j * cm - HALF, A = Math.min(e * 0.6, 800);
+        const r1 = 1 - Math.abs(2 * vnoise(x / 2700 + 3, z / 2700) - 1), r2 = 1 - Math.abs(2 * vnoise(x / 1250, z / 1250 + 7) - 1), r3 = vnoise(x / 560 + 1, z / 560); h[k] = Math.max(1, e + A * ((r1 * r1 - 0.35) * 0.75 + (r2 - 0.5) * 0.45 * r1 + (r3 - 0.5) * 0.28)); }
+      const rm = TR.lineField(this.rivers, M, SIZE, 4200).dist;
+      for (let k = 0; k < h.length; k++) { const d = rm[k]; if (d > 4200 || h[k] <= 0) continue; const w = Math.max(0, d - 260), cap = w * 0.12 + w * w * 0.00011; if (h[k] > cap) h[k] = cap + (h[k] - cap) * smoothstep(1500, 4200, d); }
+      const flow = this.flow = TR.erode(h, M, 7, 0.17); this.flowN = M;
+      h = TR.refine(h, M);
+      const rf = TR.lineField(this.rivers, N, SIZE, 520).dist;
+      for (let j = 0; j < a; j++) for (let i = 0; i < a; i++) {
+        const k = j * a + i, x = i * CELL - HALF, z = j * CELL - HALF; let e = h[k]; if (e > 3) e += Math.min(e * 0.16, 34) * (vnoise(x / 290, z / 290) - 0.5) * 2 - Math.min(e * 0.08, 55) * Math.abs(2 * vnoise(x / 620 + 4, z / 620 + 9) - 1) + Math.min(e * 0.03, 20);
+        if (e < -0.3 && e > -45) e = Math.min(-0.3, e + 13 * (fbm(x / 640, z / 640 + 5, 2) - 0.5) * smoothstep(-0.3, -4, e)); // an irregular shoreline
+        const d = rf[k]; if (d < 520) { const w = 120 + 50 * vnoise(x / 1500 + 8, z / 1500), bed = -14 + 14.5 * smoothstep(w * 0.55, w + 150, d); if (e > bed) e = d < w + 150 ? bed : bed + (e - bed) * smoothstep(w + 150, 520, d); }
+        h[k] = e;
+      }
+      this.heights = h;
+      // highways keep a gentle grade: smooth the ground along each one, then cut and fill the land to meet it
+      const roads = this.roadPaths; roads.forEach((P) => {
+        let y = P.map((p) => Math.max(0, this.rawHeight(p.x, p.z))); const flat = y.map((v) => v === 0);
+        const smooth = (n) => { for (let t = 0; t < n; t++) { const q = y.slice(); for (let i = 1; i < y.length - 1; i++) q[i] = (y[i - 1] + 2 * y[i] + y[i + 1]) / 4; y = q; } }; smooth(40);
+        const soft = y.slice(), G1 = 0.11 * P[0].distanceTo(P[1]); for (let i = 1; i < y.length; i++) y[i] = Math.min(y[i], y[i - 1] + G1); for (let i = y.length - 2; i >= 0; i--) y[i] = Math.min(y[i], y[i + 1] + G1); y = y.map((v, i) => Math.max(v, soft[i] - 300)); smooth(120); // gentle, with steeper passes only in the high mountains
+        P.forEach((p, i) => { p.y = flat[i] && y[i] < 0.5 ? 0 : y[i]; });
+      });
+      const f = TR.lineField(roads, N, SIZE, 1700); this.roadDist = f.dist;
+      for (let k = 0; k < h.length; k++) { const d = f.dist[k]; if (d > 1700 || h[k] < 0 || (f.val[k] < 0.02 && h[k] < 0.02) || h[k] < SEA) continue; if (rf[k] < 330) { if (d < 135) h[k] = Math.min(h[k], f.val[k]); continue; } if (d < 460) h[k] = f.val[k] + (h[k] - f.val[k]) * smoothstep(135, 460, d); h[k] = Math.min(h[k], f.val[k] + Math.max(0, d - 135) * 0.8); }
+      roads.forEach((P) => P.forEach((p) => { let t = p.y; for (let q = -16; q <= 16; q += 16) t = Math.max(t, this.rawHeight(p.x + q, p.z), this.rawHeight(p.x, p.z + q)); if (t > p.y + 0.02) p.y = t; })); // where two highways meet
+    }
+
     _terrain() {
-      const hs = this.heights = new Float32Array((N + 1) * (N + 1));
-      const g = new T.PlaneGeometry(SIZE, SIZE, N, N); g.rotateX(-Math.PI / 2);
-      const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
-      const cGrassA = new T.Color(0x567a38), cGrassB = new T.Color(0x7f8f48), cRock = new T.Color(0x7a7166), cSnow = new T.Color(0xf2f4f7),
-        cSand = new T.Color(0xc9bb8e), cForest = new T.Color(0x3d5c30), cDry = new T.Color(0x9a8d58), cDesA = new T.Color(0xd2b47c), cDesB = new T.Color(0xb98f58), cRed = new T.Color(0x9a6a4a), c = new T.Color(), c2 = new T.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i), h = rawH(x, z);
-        hs[i] = h; pos.setY(i, h);
-      }
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i), h = hs[i];
-        const ix = i % (N + 1), iz = Math.floor(i / (N + 1));
-        const hx = hs[iz * (N + 1) + Math.min(ix + 1, N)] - h, hz = hs[Math.min(iz + 1, N) * (N + 1) + ix] - h;
-        const slope = Math.hypot(hx, hz) / CELL;
-        const n1 = fbm(x / 1400, z / 1400, 3), n2 = vnoise(x / 420, z / 420);
-        c.copy(cGrassA).lerp(cGrassB, n1).lerp(cDry, smoothstep(0.55, 0.9, n2) * 0.6).lerp(cForest, smoothstep(0.5, 0.75, fbm(x / 3000 + 9, z / 3000, 2)) * 0.7);
-        const des = desertF(x, z);
-        if (des > 0.01) c.lerp(c2.copy(cDesA).lerp(cDesB, n1 * 0.7 + n2 * 0.3), des);
-        if (h < -1) c.copy(cSand);
-        else if (h < 6 && rawH(x + 600, z) < -1) c.lerp(cSand, 0.7);
-        if (h < -0.01 && h > -1) c.lerp(cSand, 0.6);
-        c.lerp(des > 0.5 ? cRed : cRock, smoothstep(0.18, 0.5, slope) * 0.9 + smoothstep(600, 1500, h) * 0.5);
-        if (h > 0.5 && h < 9 && x > 9000) c.lerp(cSand, 0.75);
-        c.lerp(cSnow, smoothstep(1500, 2100, h + n2 * 300) * (1 - des));
-        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-      }
-      g.setAttribute('color', new T.BufferAttribute(col, 3));
-      g.computeVertexNormals();
-      const tex = grassTexture(); tex.repeat.set(SIZE / 260, SIZE / 260);
-      // land-cover textures: forest and farmland masks, plus rivers and highways drawn as lines
-      const CS = 1024, cc = document.createElement('canvas'); cc.width = cc.height = CS;
-      const cx2 = cc.getContext('2d'), cim = cx2.createImageData(CS, CS);
+      this._paths(); this._heights(); const hs = this.heights;
+      // land-cover textures: forest, farmland, desert and the beds of streams, plus highways drawn as lines
+      const CS = this.coverN = 1024, cim = this.cover = new Uint8Array(CS * CS * 4), fw = this.flowN + 1;
       for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) {
         const x = (i + 0.5) / CS * SIZE - HALF, z = (j + 0.5) / CS * SIZE - HALF, k = (j * CS + i) * 4;
-        const fx = Math.min(N - 1, (x + HALF) / CELL) | 0, fz = Math.min(N - 1, (z + HALF) / CELL) | 0, hh = hs[fz * (N + 1) + fx];
-        let fo = 0, fa = 0;
-        if (hh > 1 && hh < 1500) { fo = forestF(x, z); if (hh < 40) fa = farmF(x, z, fo); }
-        cim.data[k] = fo * 255; cim.data[k + 1] = fa * 255; cim.data[k + 2] = hh > -0.3 ? desertF(x, z) * 255 : 0; cim.data[k + 3] = 255;
+        const fx = Math.min(N - 1, (x + HALF) / CELL) | 0, fz = Math.min(N - 1, (z + HALF) / CELL) | 0, q = fz * (N + 1) + fx, hh = hs[q]; if (hh < -2) { cim[k + 2] = hh > -40 ? desertF(x, z) * 255 : 0; continue; }
+        let fo = 0, fa = 0; const slope = Math.hypot(hs[q + 1] - hh, hs[q + N + 1] - hh) / CELL;
+        if (hh < 1500) { fo = forestF(x, z); if (hh > 25) fo = Math.max(fo, smoothstep(0.4, 0.52, fbm(x / 1500 + 2, z / 1500 + 8, 2)) * smoothstep(25, 160, hh) * (1 - desertF(x, z))); fo *= (1 - smoothstep(1000, 1350, hh)) * (1 - smoothstep(0.55, 0.85, slope)); if (hh < 40) fa = farmF(x, z, fo) * (1 - smoothstep(0.06, 0.16, slope)); }
+        if (this._nearField(x, z)) fo = fa = 0;
+        const sx = Math.round((x + HALF) / SIZE * (fw - 1)), sz = Math.round((z + HALF) / SIZE * (fw - 1));
+        cim[k] = fo * 255; cim[k + 1] = fa * 255; cim[k + 2] = desertF(x, z) * 255; cim[k + 3] = hh > 2 ? clamp(Math.log2(this.flow[sz * fw + sx]) * 24, 0, 255) : 0;
       }
-      cx2.putImageData(cim, 0, 0);
-      const coverTex = new T.CanvasTexture(cc); coverTex.flipY = false; coverTex.minFilter = T.LinearFilter; coverTex.generateMipmaps = false;
+      this.flow = null;
+      const coverTex = new T.DataTexture(cim, CS, CS, T.RGBAFormat, T.UnsignedByteType); coverTex.magFilter = coverTex.minFilter = T.LinearFilter; coverTex.needsUpdate = true;
       const LS = 2048, lc = document.createElement('canvas'); lc.width = lc.height = LS; const lx = lc.getContext('2d');
       const tm = (v) => (v + HALF) / SIZE * LS;
       lx.fillStyle = '#000'; lx.fillRect(0, 0, LS, LS); lx.lineCap = 'round'; lx.lineJoin = 'round';
-      const wiggle = (ax, az, bx, bz, amp, seed) => { // meandering path between two world points
-        const n = 14, dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l; lx.beginPath(); lx.moveTo(tm(ax), tm(az));
-        for (let s = 1; s <= n; s++) { const t = s / n, o = Math.sin(t * Math.PI) * amp * (vnoise(seed + t * 4.3, seed * 1.7) - 0.5) * 2; lx.lineTo(tm(ax + dx * t + nx * o), tm(az + dz * t + nz * o)); }
-        lx.stroke();
-      };
-      lx.strokeStyle = '#0000ff'; lx.lineWidth = 1.5; // rivers: lake to lake, and out to the sea
-      [[0, 1], [1, 6], [2, 3], [2, 5], [4, 11], [6, 7], [3, 10]].forEach((p, i) => wiggle(LAKES[p[0]].x, LAKES[p[0]].z, LAKES[p[1]].x, LAKES[p[1]].z, 2600, i + 2));
-      wiggle(LAKES[0].x, LAKES[0].z, 9000, -26000, 2200, 31); wiggle(LAKES[1].x, LAKES[1].z, 8500, 9000, 3000, 37); wiggle(LAKES[4].x, LAKES[4].z, 9500, -52000, 2600, 41);
-      wiggle(-57200, 15500, LAKES[12].x, LAKES[12].z - 1500, 1100, 53); // the River Jordan runs down to the Dead Sea
       lx.strokeStyle = '#ff0000'; lx.lineWidth = 1.1; // highways between cities
-      const cityXY = (n) => { if (typeof n !== 'string') return n; const c = CITIES.find((q) => q.name === n); return [c.x, c.z]; };
-      [['New York', 'Westfield'], ['Westfield', 'Paris'], ['New York', 'Northpoint'], ['Northpoint', 'London'], ['London', 'Paris'], ['Westfield', 'Cairo'], ['Cairo', 'Dubai'], ['Cairo', 'Amman'], ['Paris', 'Amman']]
-        .concat([['London', 'Amman'], ['Northpoint', 'Paris'], ['Dubai', 'New York']])
-        .concat([['Amman', 'Zarqa'], ['Amman', 'Jerash'], ['Jerash', 'Irbid'], ['Zarqa', 'Irbid'], ['Amman', 'Madaba'], ['Madaba', 'Petra'], ['Amman', [-42500, 40300]], ['Petra', 'Cairo'], ['Zarqa', 'Cairo'], ['Irbid', 'Westfield'], ['Paris', 'Westfield'], ['London', 'New York']]).forEach((p, i) => {
-          const a = cityXY(p[0]), b = cityXY(p[1]), n = 12, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l, ctl = [];
-          for (let s = 0; s <= n; s++) { const t = s / n, o = Math.sin(t * Math.PI) * Math.min(1700, l * 0.13) * (vnoise(i * 3 + 60 + t * 4.3, (i * 3 + 60) * 1.7) - 0.5) * 2; ctl.push(new T.Vector3(a[0] + dx * t + nx * o, 0, a[1] + dz * t + nz * o)); }
-          const pts = new T.CatmullRomCurve3(ctl).getSpacedPoints(Math.ceil(l / 110));
-          (this.roadPaths || (this.roadPaths = [])).push(pts);
-          lx.beginPath(); pts.forEach((q, k) => (k ? lx.lineTo(tm(q.x), tm(q.z)) : lx.moveTo(tm(q.x), tm(q.z)))); lx.stroke();
-        });
+      this.roadPaths.forEach((pts) => { lx.beginPath(); pts.forEach((q, k) => (k ? lx.lineTo(tm(q.x), tm(q.z)) : lx.moveTo(tm(q.x), tm(q.z)))); lx.stroke(); });
       lx.globalCompositeOperation = 'lighter'; lx.filter = 'blur(7px)';
       CITIES.forEach((c) => { const R0 = (c.r + 5200) / SIZE * LS, g = lx.createRadialGradient(tm(c.x), tm(c.z), (c.r * 0.6) / SIZE * LS, tm(c.x), tm(c.z), R0); const gk = c.green === undefined ? 1 : c.green; g.addColorStop(0, 'rgba(0,255,0,' + 0.95 * gk + ')'); g.addColorStop(0.55, 'rgba(0,255,0,' + 0.6 * gk + ')'); g.addColorStop(1, 'rgba(0,255,0,0)'); lx.fillStyle = g; lx.beginPath(); lx.arc(tm(c.x), tm(c.z), R0, 0, 6.2832); lx.fill(); });
       lx.strokeStyle = 'rgba(0,255,0,0.4)'; lx.lineWidth = 22;
-      (this.roadPaths || []).forEach((pts) => { lx.beginPath(); pts.forEach((q, k) => { if (k % 6 === 0) { if (k) lx.lineTo(tm(q.x), tm(q.z)); else lx.moveTo(tm(q.x), tm(q.z)); } }); lx.stroke(); });
+      this.roadPaths.forEach((pts) => { lx.beginPath(); pts.forEach((q, k) => { if (k % 6 === 0) { if (k) lx.lineTo(tm(q.x), tm(q.z)); else lx.moveTo(tm(q.x), tm(q.z)); } }); lx.stroke(); });
       lx.filter = 'none'; lx.globalCompositeOperation = 'source-over';
-      const lineTex = new T.CanvasTexture(lc); lineTex.flipY = false; lineTex.anisotropy = 8;
-      const landMat = new T.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.96, metalness: 0 });
+      const lineTex = new T.CanvasTexture(lc); lineTex.flipY = false; lineTex.anisotropy = 2;
+      const U = TR.U; U.tDet.value = TR.detailTexture(); U.tGeo.value = TR.geoTexture(hs, CELL, SEA);
+      const landMat = new T.MeshLambertMaterial(), heightU = { value: null }, crown = { value: TR.crownTexture() };
+      const GUV = `(p * ${(1 / SIZE).toExponential(8)} + 0.5) * ${(N / (N + 1)).toFixed(8)} + ${(0.5 / (N + 1)).toFixed(8)}`;
       landMat.onBeforeCompile = (sh) => {
-        sh.uniforms.tCover = { value: coverTex }; sh.uniforms.tLines = { value: lineTex };
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        Object.assign(sh.uniforms, U, { tCover: { value: coverTex }, tLines: { value: lineTex }, tCrown: crown, tH: heightU });
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + TR.LAND_PARS).replace('#include <begin_vertex>', TR.LAND_VERT);
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            varying vec3 vTp; uniform sampler2D tCover; uniform sampler2D tLines;
+            varying vec3 vTp; uniform sampler2D tCover; uniform sampler2D tLines; uniform sampler2D tDet; uniform sampler2D tGeo; uniform sampler2D tCrown; uniform float uCloudT;
             float thash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-            float tnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(thash(i), thash(i+vec2(1,0)), f.x), mix(thash(i+vec2(0,1)), thash(i+vec2(1,1)), f.x), f.y); }`)
-          .replace('#include <color_fragment>', `#include <color_fragment>
-            float lWater = 0.0;
+            ${TR.CLOUDS}`)
+          .replace('#include <color_fragment>', `
+            vec3 gN; 
             {
-              vec2 uv = vTp.xz / ${SIZE.toFixed(1)} + 0.5;
-              vec4 cov = texture2D(tCover, uv); vec4 lin = texture2D(tLines, uv);
-              float dst = length(vTp - cameraPosition), nearK = clamp(1.0 - dst / 14000.0, 0.0, 1.0);
-              float n1 = tnoise(vTp.xz * 0.012), n2 = tnoise(vTp.xz * 0.09), n3 = tnoise(vTp.xz * 0.9);
-              // farmland: a patchwork of fields with hedgerow borders and plough lines
-              vec2 fp = vTp.xz / 240.0 + (tnoise(vTp.xz * 0.0011) - 0.5) * 3.0; vec2 fid = floor(fp), ff = fract(fp);
-              float fh = thash(fid), fh2 = thash(fid + 17.3);
-              vec3 field = fh < 0.34 ? mix(vec3(0.20,0.36,0.10), vec3(0.34,0.46,0.14), fh2) : (fh < 0.68 ? mix(vec3(0.55,0.50,0.22), vec3(0.66,0.58,0.30), fh2) : mix(vec3(0.34,0.25,0.15), vec3(0.44,0.34,0.20), fh2));
-              float ang = fh2 * 3.14159; float furrow = 0.93 + 0.07 * sin(dot(vTp.xz, vec2(cos(ang), sin(ang))) * 0.9);
-              float hedge = smoothstep(0.0, 0.035, ff.x) * smoothstep(0.0, 0.035, ff.y) * smoothstep(0.0, 0.035, 1.0 - ff.x) * smoothstep(0.0, 0.035, 1.0 - ff.y);
-              field = mix(vec3(0.10, 0.19, 0.08), field * mix(1.0, furrow, nearK), hedge);
-              diffuseColor.rgb = mix(diffuseColor.rgb, field, cov.g * 0.9);
-              // forest canopy
-              vec3 canopy = vec3(0.055, 0.15, 0.05) * (0.65 + 0.5 * n2 + 0.45 * n3 * nearK);
-              float fedge = smoothstep(0.35, 0.6, cov.r + (n2 - 0.5) * 0.35);
-              diffuseColor.rgb = mix(diffuseColor.rgb, canopy, fedge * 0.92);
-              // fine ground variation
-              diffuseColor.rgb *= 0.86 + 0.28 * (n1 * 0.6 + n2 * 0.4) + (n3 - 0.5) * 0.16 * nearK;
-              // desert floor: gravel plains, pale dry wadis with scrub along them, wind ripples, salt-crusted pans
-              {
-                float des = cov.b * (1.0 - cov.g);
-                float gravel = smoothstep(0.45, 0.7, tnoise(vTp.xz * 0.0016 + 40.0));
-                vec3 dc = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.68, 0.66), gravel * 0.75);
-                float wv = abs(tnoise(vTp.xz * 0.00085 + 7.0) * 2.0 - 1.0) + (n2 - 0.5) * 0.02;
-                float wadi = 1.0 - smoothstep(0.012, 0.04, wv);
-                dc = mix(dc, vec3(0.66, 0.57, 0.42), wadi * 0.4);
-                float scrub = step(0.82, tnoise(vTp.xz * 0.05)) * smoothstep(0.1, 0.03, wv) * (1.0 - wadi);
-                dc = mix(dc, vec3(0.22, 0.27, 0.13), scrub * 0.8 * nearK + scrub * 0.3);
-                float rip = sin(dot(vTp.xz, vec2(0.34, 0.2)) + tnoise(vTp.xz * 0.004) * 9.0);
-                dc *= 1.0 + rip * 0.045 * nearK * (1.0 - gravel);
-                float pan = smoothstep(0.8, 0.88, tnoise(vTp.xz * 0.0007 + 91.0));
-                dc = mix(dc, vec3(0.74, 0.67, 0.54), pan * 0.25);
-                // settled land near towns and roads: small walled plots, some planted, some ploughed, dirt lanes between
-                vec2 pp = vTp.xz / 105.0 + (tnoise(vTp.xz * 0.0019) - 0.5) * 1.6; vec2 pid = floor(pp), pf = fract(pp);
-                float ph = thash(pid), ph2 = thash(pid + 31.7), planted = step(ph, lin.g * 0.62);
-                vec3 plot = ph2 < 0.3 ? mix(vec3(0.10, 0.19, 0.05), vec3(0.17, 0.25, 0.07), thash(pid + 5.1)) : (ph2 < 0.55 ? vec3(0.20, 0.21, 0.09) : (ph2 < 0.8 ? vec3(0.24, 0.16, 0.09) : vec3(0.36, 0.28, 0.16)));
-                float pang = thash(pid + 9.7) > 0.5 ? 1.0 : 0.0; float rows = 0.9 + 0.1 * sin((pang > 0.5 ? vTp.x : vTp.z) * 0.8);
-                float lane = smoothstep(0.0, 0.05, pf.x) * smoothstep(0.0, 0.05, pf.y) * smoothstep(0.0, 0.05, 1.0 - pf.x) * smoothstep(0.0, 0.05, 1.0 - pf.y);
-                plot = mix(vec3(0.40, 0.33, 0.22), plot * mix(1.0, rows, nearK), lane);
-                dc = mix(dc, plot, planted * 0.88);
-                diffuseColor.rgb = mix(diffuseColor.rgb, dc, des);
+              vec2 p = vTp.xz; vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
+              vec2 uv = p / ${SIZE.toFixed(1)} + 0.5; vec4 cov = texture2D(tCover, uv), lin = texture2D(tLines, uv);
+              float dst = length(vTp - cameraPosition), nearK = clamp(1.0 - dst / 9000.0, 0.0, 1.0), h = vTp.y;
+              // the same small noise picture at four sizes: 5 km, 700 m, 90 m and 11 m across
+              const mat2 R1 = mat2(0.80, 0.60, -0.60, 0.80), R2 = mat2(0.45, 0.893, -0.893, 0.45), R3 = mat2(0.96, -0.28, 0.28, 0.96); // turned against each other so that no grid shows
+              vec4 dA = texture2D(tDet, p * 0.00019), dB = texture2D(tDet, R1 * p * 0.00143 + 0.37), dC = texture2D(tDet, R2 * p * 0.0111 + dB.rg * 0.3), dD = vec4(0.5); if (nearK > 0.0) dD = mix(dD, texture2D(tDet, R3 * p * 0.089 + dC.rg * 0.3), min(1.0, nearK * 4.0));
+              vec2 sl = geo.rg * 2.0 - 1.0; vec2 bB = (dB.ba - 0.5) * R1, bC = (dC.ba - 0.5) * R2, bD = (dD.ba - 0.5) * R3; float steep = dot(sl, sl);
+              float relief = smoothstep(0.004, 0.09, steep); float mid = 1.0 - smoothstep(1200.0, 5000.0, dst); bC *= mid; dC.r = mix(0.5, dC.r, mid * 0.7 + 0.3); // small bumps would only show as a pattern from afar
+              vec2 bump = (bB * 0.6 + bC * 0.3) * relief + (bC * 0.10 + bD * 0.22) * nearK;
+              vec2 rs = sl + bB * 0.25 * relief + bC * 0.22 * relief; float slope = dot(rs, rs) + (dC.r - 0.5) * 0.05;
+              float des = cov.b;
+              // grass: lush in hollows, dry on ridges and exposed ground
+              float dry = clamp(dA.r * 0.9 + dB.r * 0.55 - 0.42 - (geo.b - 0.59) * -0.6, 0.0, 1.0);
+              vec3 c = mix(vec3(0.085, 0.135, 0.040), vec3(0.215, 0.205, 0.085), dry); c = mix(c, vec3(0.16, 0.145, 0.085), smoothstep(450.0, 1100.0, h + dB.r * 300.0) * 0.8);
+              // farmland: a patchwork of fields, some split in two, with hedges between them and rows along them
+              if (cov.g > 0.03) {
+                vec2 fp = (p + 130.0 * sin(p.yx * 0.00135 + 1.3) + 60.0 * sin(p.yx * vec2(0.0031, 0.0037))) / vec2(330.0, 250.0); vec2 fid = floor(fp), ff = fract(fp); float s1 = thash(fid + 3.1);
+                vec2 fw2 = vec2(1.0); if (s1 < 0.35) { fid.x += step(0.5, ff.x) * 0.37; ff.x = fract(ff.x * 2.0); fw2.x = 2.0; } else if (s1 < 0.7) { fid.y += step(0.5, ff.y) * 0.37; ff.y = fract(ff.y * 2.0); fw2.y = 2.0; }
+                float fh = thash(fid), fh2 = thash(fid + 17.3);
+                vec3 field = fh < 0.42 ? mix(vec3(0.075, 0.135, 0.030), vec3(0.150, 0.200, 0.055), fh2) : fh < 0.62 ? mix(vec3(0.33, 0.265, 0.110), vec3(0.42, 0.345, 0.165), fh2) : fh < 0.8 ? mix(vec3(0.165, 0.110, 0.066), vec3(0.235, 0.165, 0.100), fh2) : mix(vec3(0.17, 0.185, 0.075), vec3(0.24, 0.225, 0.10), fh2);
+                float rows = sin((fh2 > 0.5 ? p.x : p.y) * 0.55); field *= (0.80 + 0.40 * dB.r) * (0.88 + 0.24 * dC.r) * (1.0 + rows * 0.09 * clamp(1.0 - dst / 2600.0, 0.0, 1.0));
+                vec2 eg = min(ff, 1.0 - ff) / fw2 * vec2(330.0, 250.0); float e = min(eg.x, eg.y), pw = dst * 0.0012; float hedge = (1.0 - smoothstep(3.5, 5.0 + pw, e + (dC.g - 0.5) * 5.0)) * clamp(12.0 / (pw + 6.0), 0.0, 1.0) * step(0.25, thash(fid.yx + 8.0) + 0.1);
+                field = mix(field, vec3(0.040, 0.066, 0.024), hedge * 0.9); c = mix(c, field, smoothstep(0.25, 0.45, cov.g + (dB.r - 0.5) * 0.3));
               }
-              // highways and rivers
-              float road = smoothstep(0.32, 0.5, lin.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.16, 0.17), road * 0.92);
-              lWater = smoothstep(0.3, 0.5, lin.b) * (1.0 - road); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.24, 0.36), lWater);
+              // desert: sand and gravel plains, pale dry wadis where water once ran, wind ripples
+              if (des > 0.01) {
+                vec3 sd = mix(vec3(0.47, 0.335, 0.190), vec3(0.36, 0.235, 0.125), smoothstep(0.3, 0.7, dA.r + (dB.r - 0.5) * 0.5)); sd = mix(sd, sd * vec3(0.70, 0.68, 0.68), smoothstep(0.48, 0.72, dB.r * 0.6 + dA.g * 0.5) * 0.8);
+                float wv = abs(texture2D(tDet, p * 0.000105 + 0.13).r * 2.0 - 1.0) + (dB.r - 0.5) * 0.05, wadi = 1.0 - smoothstep(0.012, 0.045, wv); sd = mix(sd, vec3(0.53, 0.43, 0.29), wadi * 0.6);
+                float scrub = smoothstep(0.70, 0.80, dC.r + dD.r * 0.25 - 0.1 + smoothstep(0.12, 0.02, wv) * 0.12) * (1.0 - wadi); sd = mix(sd, vec3(0.13, 0.13, 0.065), scrub * 0.55);
+                sd *= 1.0 + sin(dot(p, vec2(0.34, 0.2)) + dB.r * 26.0) * 0.045 * nearK;
+                // settled land near towns and roads: small walled plots, some planted, some ploughed, dirt lanes between
+                vec2 pp = p / 105.0 + sin(p.yx * 0.0041) * 0.22; vec2 pid = floor(pp), pf = fract(pp); float ph = thash(pid), ph2 = thash(pid + 31.7), planted = step(ph, lin.g * 0.62);
+                vec3 plot = ph2 < 0.3 ? mix(vec3(0.075, 0.115, 0.034), vec3(0.13, 0.165, 0.052), thash(pid + 5.1)) : ph2 < 0.55 ? vec3(0.18, 0.17, 0.08) : ph2 < 0.8 ? vec3(0.23, 0.155, 0.09) : vec3(0.34, 0.26, 0.15);
+                vec2 pe = min(pf, 1.0 - pf); plot = mix(vec3(0.38, 0.30, 0.19), plot * (0.85 + 0.3 * dC.r), smoothstep(0.0, 0.05, min(pe.x, pe.y))); sd = mix(sd, plot, planted * 0.85);
+                c = mix(c, sd, des);
+              }
+              c *= 0.72 + 0.32 * dC.r + 0.24 * mix(0.5, dD.g, nearK);
+              // stream beds: greener ground where water gathers
+              float wet = smoothstep(0.42, 0.85, cov.a); c = mix(c, mix(vec3(0.05, 0.085, 0.028), vec3(0.42, 0.34, 0.23), des), wet * 0.5);
+              // woods
+              float fo = smoothstep(0.38, 0.52, cov.r + (dB.r - 0.5) * 0.45 + (dC.r - 0.5) * 0.25);
+              if (fo > 0.0) { vec4 cr = texture2D(tCrown, p * 0.0042); vec4 cr2 = texture2D(tCrown, p.yx * 0.00151 + 0.2); vec3 leaf = mix(vec3(0.020, 0.042, 0.014), vec3(0.058, 0.088, 0.026), cr.a * 0.6 + dB.r * 0.5); leaf = mix(leaf, leaf * vec3(0.62, 0.80, 0.85), smoothstep(250.0, 600.0, h));
+                leaf *= (0.35 + 1.0 * cr.b) * (0.75 + 0.5 * cr2.b); c = mix(c, leaf, fo); bump = mix(bump, (cr.rg - 0.5) * 0.95 * clamp(1.4 - dst / 16000.0, 0.35, 1.0) + (cr2.rg - 0.5) * 0.4, fo); }
+              // rock shows wherever the ground is too steep to hold soil; layered sandstone in the south
+              float rk = smoothstep(0.20, 0.36, slope + smoothstep(700.0, 1700.0, h) * 0.10); 
+              if (rk > 0.0) { float band = texture2D(tDet, vec2(h * 0.0042 + dB.r * 0.10, 0.31)).r; vec3 rc = mix(mix(vec3(0.120, 0.112, 0.102), vec3(0.265, 0.245, 0.220), dC.r * 0.65 + dB.r * 0.35), mix(vec3(0.260, 0.120, 0.070), vec3(0.500, 0.300, 0.185), band), des); rc *= 0.70 + 0.6 * dD.r; c = mix(c, rc, rk); rc *= 0.72 + 0.56 * dB.g; bump += (bB * 0.6 + bC * 0.2 + bD * 0.25 * nearK) * rk; }
+              // snow lies on high ground but slides off the steep faces
+              float sn = smoothstep(1180.0, 1620.0, h + (dB.r - 0.5) * 520.0 + (geo.b - 0.59) * -500.0) * (1.0 - smoothstep(0.26, 0.42, slope)) * (1.0 - des); c = mix(c, vec3(0.80, 0.84, 0.90), sn); bump *= 1.0 - sn * 0.55;
+              // beaches, darker where the waves reach
+              float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = max(smoothstep(2000.0, 6000.0, p.x), smoothstep(74000.0, 80000.0, max(abs(p.x), abs(p.y)))); // lakes and rivers have muddy, grown-over banks instead
+              c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - 0.45 * smoothstep(-4.4, -5.6, bh);
+              float road = smoothstep(0.32, 0.5, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0); c = mix(c, vec3(0.10), road * 0.8); // the road itself is a mesh; this only carries it into the distance
+              // far off, the thinned-out mesh is too coarse to hold a river: there the water is painted from the fine map
+              float wtr = smoothstep(0.53, 0.47, geo.a) * smoothstep(4500.0, 7500.0, dst); c = mix(c, mix(vec3(0.05, 0.13, 0.22), vec3(0.24, 0.36, 0.50), pow(1.0 - clamp((cameraPosition.y - h) / dst, 0.0, 1.0), 3.0)), wtr); bump *= 1.0 - wtr;
+              diffuseColor.rgb = c * clamp(0.42 + geo.b, 0.62, 1.22);
+              sl += bump; gN = normalize(vec3(sl.x, sqrt(max(1.0 - dot(sl, sl), 0.06)), sl.y));
             }`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, lWater);')
-          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.5, lWater);');
+          .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vTp.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(0.10, 0.10, 0.08), vec3(0.17, 0.25, 0.38), gN.y * 0.5 + 0.5);');
       };
       G.sunShadow(landMat);
-      // the land is drawn as a grid of tiles that share one set of vertices, so tiles behind or beside the camera are skipped
-      { const TN = 8, per = N / TN, pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color, ua = g.attributes.uv;
-        for (let ty = 0; ty < TN; ty++) for (let tx = 0; tx < TN; tx++) {
-          const idx = new Uint32Array(per * per * 6); let o = 0, lo = 1e9, hi = -1e9;
-          for (let iy = ty * per; iy < (ty + 1) * per; iy++) for (let ix = tx * per; ix < (tx + 1) * per; ix++) {
-            const a = ix + (N + 1) * iy, b = ix + (N + 1) * (iy + 1), c2 = ix + 1 + (N + 1) * (iy + 1), d = ix + 1 + (N + 1) * iy;
-            idx[o++] = a; idx[o++] = b; idx[o++] = d; idx[o++] = b; idx[o++] = c2; idx[o++] = d;
-            const h = hs[a]; if (h < lo) lo = h; if (h > hi) hi = h; const h2 = hs[c2]; if (h2 < lo) lo = h2; if (h2 > hi) hi = h2;
-          }
-          const tg = new T.BufferGeometry(); tg.setAttribute('position', pa); tg.setAttribute('normal', na); tg.setAttribute('color', ca); tg.setAttribute('uv', ua); tg.setIndex(new T.BufferAttribute(idx, 1));
-          const half = per * CELL / 2, cx = -HALF + (tx + 0.5) * per * CELL, cz = -HALF + (ty + 0.5) * per * CELL;
-          tg.boundingSphere = new T.Sphere(new T.Vector3(cx, (lo + hi) / 2, cz), Math.hypot(half, half, (hi - lo) / 2) + CELL);
-          const tm2 = new T.Mesh(tg, landMat); tm2.receiveShadow = true; tm2.matrixAutoUpdate = false; this.scene.add(tm2);
-        } }
-      // animated sea: layered waves bend the surface normal, with crest highlights and whitecaps
-      const seaMat = new T.MeshStandardMaterial({ color: 0x17547c, roughness: 0.14, metalness: 0.55 });
+      this.land = new TR.Land(this.scene, hs, SIZE, landMat); heightU.value = this.land.tex;
+      // Animated sea: two long swells plus scrolling ripples from the noise picture, shallows and surf from the height map.
+      // It is laid only where there is water, so the GPU spends nothing on sea hidden under the land.
+      const seaMat = new T.MeshStandardMaterial({ color: 0x0d3f5e, roughness: 0.12, metalness: 0.5 });
       const seaU = this.seaU = { time: { value: 0 }, amp: { value: 1 } };
       seaMat.onBeforeCompile = (sh) => {
-        sh.uniforms.uTime = seaU.time; sh.uniforms.uAmp = seaU.amp;
+        Object.assign(sh.uniforms, U, { uTime: seaU.time, uAmp: seaU.amp });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
-            varying vec3 vWp; uniform float uTime; uniform float uAmp;
-            float shash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-            float snoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(shash(i), shash(i+vec2(1,0)), f.x), mix(shash(i+vec2(0,1)), shash(i+vec2(1,1)), f.x), f.y); }
-            vec3 seaWave(vec2 p, float t){ vec2 g = vec2(0.0); float h = 0.0; vec2 d; float ph;
-              d = vec2(0.8,0.6);   ph = dot(p,d)*0.021 + t*0.9; g += d*cos(ph)*1.6*0.021;  h += sin(ph)*1.6;
-              d = vec2(-0.5,0.86); ph = dot(p,d)*0.047 + t*1.3; g += d*cos(ph)*0.75*0.047; h += sin(ph)*0.75;
-              d = vec2(0.3,-0.95); ph = dot(p,d)*0.11 + t*1.9;  g += d*cos(ph)*0.3*0.11;   h += sin(ph)*0.3;
-              d = vec2(-0.9,-0.4); ph = dot(p,d)*0.26 + t*2.6;  g += d*cos(ph)*0.11*0.26;  h += sin(ph)*0.11;
-              d = vec2(0.6,0.8);   ph = dot(p,d)*0.63 + t*3.4;  g += d*cos(ph)*0.04*0.63;  h += sin(ph)*0.04;
-              return vec3(g, h); }`)
+            varying vec3 vWp; uniform float uTime; uniform float uAmp; uniform sampler2D tDet; uniform sampler2D tGeo; uniform float uCloudT;
+            ${TR.CLOUDS}`)
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+            vec2 p = vWp.xz, guv = ${GUV}; float shore = texture2D(tGeo, guv).a; if (shore > 0.738) discard;`)
           .replace('#include <color_fragment>', `#include <color_fragment>
-            float sDist = length(vWp - cameraPosition);
-            float sFade = uAmp / (1.0 + sDist * 0.00022);
-            vec3 sw = seaWave(vWp.xz, uTime);
-            float swell = snoise(vWp.xz * 0.0006 + uTime * 0.01);
-            diffuseColor.rgb *= 0.82 + 0.36 * swell;                                   // large-scale colour variation
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.5, 0.56), clamp(sw.z * 0.09, 0.0, 0.3) * sFade); // lighter crests
-            float capN = snoise(vWp.xz * 0.035 + uTime * 0.12) * 0.6 + snoise(vWp.xz * 0.21 - uTime * 0.25) * 0.4;
-            float cap = smoothstep(2.0, 2.55, sw.z + (capN - 0.5) * 1.6) * smoothstep(0.5, 0.75, capN) * clamp(1.6 - sDist * 0.0005, 0.0, 1.0);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.94, 0.96), clamp(cap, 0.0, 0.7));`)
-          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-            { vec3 wn = normalize(vec3(-sw.x * sFade * 1.5, 1.0, -sw.y * sFade * 1.5)); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.6, clamp(cap, 0.0, 1.0));');
+            float sDist = length(vWp - cameraPosition), sFade = uAmp / (1.0 + sDist * 0.00016);
+            vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = p * 0.041 + uTime * vec2(0.021, -0.017);
+            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3), wl = texture2D(tDet, p * 0.00017 + 0.6);
+            float ph1 = dot(p, vec2(0.0168, 0.0126)) + uTime * 0.9 + w1.r * 5.0, ph2 = dot(p, vec2(-0.0235, 0.0404)) + uTime * 1.3 + w1.g * 4.0;
+            vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032 + (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
+            float depth = (0.5 - shore) * 24.0; // metres of water
+            depth = p.x * p.x > 9.1e9 || p.y * p.y > 9.1e9 ? 20.0 : max(depth, 0.0);
+            diffuseColor.rgb *= 0.72 + 0.56 * wl.r; diffuseColor.rgb = mix(mix(vec3(0.075, 0.16, 0.15), vec3(0.10, 0.30, 0.29), smoothstep(2000.0, 6000.0, p.x)), diffuseColor.rgb, smoothstep(0.0, 9.0, depth));
+            float open = max(smoothstep(2000.0, 6000.0, p.x), smoothstep(74000.0, 80000.0, max(abs(p.x), abs(p.y)))); sFade *= mix(0.45, 1.0, open); // lakes and rivers lie calmer than the sea
+            float cap = open * smoothstep(0.68, 0.84, w1.r * 0.45 + w2.g * 0.35 + (sin(ph1) * 0.5 + 0.5) * 0.28 + (wl.g - 0.5) * 0.3) * smoothstep(0.42, 0.7, w3.r) * clamp(1.3 - sDist * 0.00022, 0.0, 1.0) * uAmp;
+            float surf = (1.0 - smoothstep(0.5, 2.6, depth + (w2.r - 0.5) * 2.2 + sin(uTime * 0.55 + w1.r * 12.0) * 0.5)) * (0.45 + 0.55 * w3.g) * open;
+            cap = clamp(max(cap * 0.8, surf * 0.8), 0.0, 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.88), cap);`)
+          .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-sw.x * sFade * 1.7, 1.0, -sw.y * sFade * 1.7)), 0.0)).xyz);')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.16 * clamp(sDist / 20000.0, 0.0, 1.0), 0.7, cap);')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - cap;')
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float cs = cloudShade(vWp.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs * cs; }');
       };
-      const sea = new T.Mesh(new T.CircleGeometry(420000, 96), seaMat);
-      sea.rotation.x = -Math.PI / 2; sea.position.y = SEA; this.scene.add(sea);
+      const sea = new T.Mesh(this.land.seaGeometry(SEA + 0.5, 420000), seaMat);
+      sea.position.y = SEA; sea.frustumCulled = false; sea.matrixAutoUpdate = false; sea.updateMatrix(); this.scene.add(sea);
+    }
+    // the grass of an airport and the open ground round the space center
+    _nearField(x, z) {
+      for (let i = 0; i < AIRPORTS.length; i++) { const a = AIRPORTS[i]; if (Math.abs(z - a.z) < 2300 && x > a.x - 420 && x < a.x + 900) return true; }
+      return Math.hypot(x - PAD.x, z - PAD.z) < 1000;
     }
 
     rawHeight(x, z) {
       const fx = clamp((x + HALF) / CELL, 0, N - 0.001), fz = clamp((z + HALF) / CELL, 0, N - 0.001);
       const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, hs = this.heights, k = iz * (N + 1) + ix;
-      return (hs[k] * (1 - u) + hs[k + 1] * u) * (1 - v) + (hs[k + N + 1] * (1 - u) + hs[k + N + 2] * u) * v;
+      // the same two triangles the GPU draws, so wheels meet the ground exactly where it is seen
+      return u + v <= 1 ? hs[k] + u * (hs[k + 1] - hs[k]) + v * (hs[k + N + 1] - hs[k]) : hs[k + N + 2] + (1 - u) * (hs[k + N + 1] - hs[k + N + 2]) + (1 - v) * (hs[k + 1] - hs[k + N + 2]);
     }
     groundHeight(x, z) { return onDeck(x, z) ? CARRIER.deckY : Math.max(this.rawHeight(x, z), SEA); }
     onDeck(x, z) { return onDeck(x, z); }
@@ -969,6 +972,7 @@
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;
+      TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam);
       if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z;
         if (t.far) { const lim = Math.min(t.far * lod, full) + t.pad; t.im.visible = dx * dx + dz * dz + y2 < lim * lim; } else t.im.visible = Math.abs(dx) < td && Math.abs(dz) < td && cam.y < 60000; } }
       if (cam && this.fineBatches) { for (let i = 0; i < this.fineBatches.length; i++) { const t = this.fineBatches[i], dx = cam.x - t.x, dy = cam.y - t.y, dz = cam.z - t.z, lim = t.far * lod + t.r; t.m.visible = dx * dx + dy * dy + dz * dz < lim * lim; } }
@@ -1061,7 +1065,7 @@
         for (let i = 0; i < pts.length; i++) {
           const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
           let dx = q.x - o.x, dz = q.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-          const h = this.rawHeight(p.x, p.z), y = Math.max(h, SEA + 5) + (Math.abs(h) < 0.02 ? 0.45 : 2.4);
+          const y = Math.max(p.y, SEA + 5) + (Math.abs(p.y) < 0.02 ? 0.45 : 1.6);
           const blocked = CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityDn(c, p.x, p.z) < 1.03) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
           if (i) run += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
           pos.push(p.x - dz * 13, y, p.z + dx * 13, p.x + dz * 13, y, p.z - dx * 13); uv.push(0, run / 40, 1, run / 40);
@@ -1074,59 +1078,43 @@
       m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
     }
 
-    // forests as instanced clumps of trees, split into chunks so far-away ones can be skipped
+    // ground kept clear of trees and farms: airports, the space center, roads and their verges
+    _keepOff(x, z) {
+      if (this.roadDist[Math.round((z + HALF) / CELL) * (N + 1) + Math.round((x + HALF) / CELL)] < 75) return true;
+      for (let i = 0; i < AIRPORTS.length; i++) { const a = AIRPORTS[i]; if ((Math.abs(x - a.x) < 320 && Math.abs(z - a.z) < 3400) || (x > a.x && x < a.x + 760 && Math.abs(z - a.z) < 900)) return true; }
+      return Math.hypot(x - PAD.x, z - PAD.z) < 1200;
+    }
+    // Trees are planted around the camera as it moves, from the same forest map that colours the ground. Woods beyond their
+    // reach are carried by the canopy pattern on the ground, so forests look full at any distance.
     _trees() {
-      const r = G.rng(99), pts = [];
-      (this.parkTrees || []).forEach((p) => pts.push([p[0], p[1], p[2] * 0.75, 1, true]));
-      for (let i = 0; i < 620000; i++) {
-        const isl = i % 7 === 0, x = isl ? r.range(9000, 62000) : r.range(-82000, 7000), z = r.range(-82000, 64000);
-        const fo = forestF(x, z);
-        if (r() > fo * 0.96 + 0.01) continue;
-        const h = this.rawHeight(x, z);
-        if (h < 1.5 || h > 1500 || this.surfaceAt(x, z) !== 'grass' || desertF(x, z) > 0.4) continue;
-        if (AIRPORTS.some((a) => (Math.abs(x - a.x) < 320 && Math.abs(z - a.z) < 3400) || (x > a.x && x < a.x + 760 && Math.abs(z - a.z) < 900)) || Math.hypot(x - PAD.x, z - PAD.z) < 1200) continue;
-        pts.push([x, z, r.range(0.8, 1.45), h > 420 || vnoise(x / 6000 + 2, z / 6000) > 0.56 ? 0 : 1, false]);
-      }
+      const r = G.rng(99), cv = this.cover, CS = this.coverN;
+      const plant = (x, z, rnd) => {
+        const jx = x + (rnd() - 0.5) * 150, jz = z + (rnd() - 0.5) * 150, i = (jx + HALF) / SIZE * CS | 0, j = (jz + HALF) / SIZE * CS | 0; if (i < 0 || j < 0 || i >= CS || j >= CS) return null;
+        const k = (j * CS + i) * 4, fo = cv[k] / 255, fa = cv[k + 1] / 255, des = cv[k + 2] / 255, t = rnd();
+        if (des > 0.6 || t > (fo > 0.35 ? 0.35 + fo : 0.045 + 0.02 * fa) * (1 - des)) return null;
+        const h = this.rawHeight(x, z); if (h < -0.6 || h > 1350 || this._keepOff(x, z) || this.surfaceAt(x, z) !== 'grass') return null;
+        const con = h > 420 || vnoise(x / 6000 + 2, z / 6000) > 0.56 ? 0 : 1, wood = fo > 0.35, size = wood ? 27 + rnd() * 12 : 11 + rnd() * 8;
+        return [size * (h > 1000 ? 0.75 : 1), (wood ? 0 : 4) + con + (rnd() < 0.5 ? 2 : 0)];
+      };
+      this.trees = new TR.Trees(this.scene, (x, z) => this.groundHeight(x, z), plant, this.parkTrees || []); this.treeChunks = [];
       const merge = (parts) => { // parts: [geometry, x, y, z, sx, sy, sz]
         const pos = [], nor = [], v = new T.Vector3();
         parts.forEach((p) => { const gg = p[0].index ? p[0].toNonIndexed() : p[0], a = gg.attributes.position, n = gg.attributes.normal;
           for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); pos.push(v.x * p[4] + p[1], v.y * p[5] + p[2], v.z * p[6] + p[3]); v.fromBufferAttribute(n, i); nor.push(v.x, v.y, v.z); } });
         const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return bg;
       };
-      const cone = new T.ConeGeometry(1, 1, 5, 1, true), blob = new T.IcosahedronGeometry(1, 0), single = [[0, 0, 1, 1]];
-      const lay = [[0, 0, 1, 1], [9, 5, 0.85, 0.9], [-7, 8, 1.1, 0.8], [-4, -9, 0.9, 1.05]];
-      const geos = [
-        merge(lay.map((o) => [cone, o[0], 10 * o[3], o[1], 4.6 * o[2], 20 * o[3], 4.6 * o[2]])),
-        merge(lay.map((o) => [blob, o[0], 8 * o[3], o[1], 6.5 * o[2], 7.5 * o[3], 6.5 * o[2]])),
-        merge(single.map((o) => [blob, 0, 7, 0, 5, 6.5, 5]))
-      ];
-      const mat = new T.MeshLambertMaterial({ flatShading: true });
-      const chunks = new Map(), CH = 12000;
-      pts.forEach((p) => { const ty = p[4] ? 2 : p[3], k = Math.floor(p[0] / CH) + ',' + Math.floor(p[1] / CH) + ',' + ty; let a = chunks.get(k); if (!a) chunks.set(k, a = []); a.push(p); });
-      const d = new T.Object3D(), c = new T.Color(); this.treeChunks = [];
-      chunks.forEach((list, key) => {
-        const ty = +key.split(',')[2], im = new T.InstancedMesh(geos[ty], mat, list.length); let sx = 0, sz = 0;
-        list.forEach((p, i) => {
-          d.position.set(p[0], this.groundHeight(p[0], p[1]) - 0.5, p[1]); d.scale.set(p[2], p[2] * r.range(0.85, 1.25), p[2]); d.rotation.y = r() * 6.28; d.updateMatrix();
-          im.setMatrixAt(i, d.matrix);
-          if (ty === 0) c.setHSL(0.33 + r() * 0.05, 0.42, 0.075 + r() * 0.05); else c.setHSL(0.25 + r() * 0.09, 0.5, 0.1 + r() * 0.07);
-          im.setColorAt(i, c); sx += p[0]; sz += p[1];
-        });
-        im.computeBoundingSphere(); im.matrixAutoUpdate = false;
-        this.scene.add(im); this.treeChunks.push({ im, x: sx / list.length, z: sz / list.length });
-      });
-      this.treeCount = pts.length;
+      const d = new T.Object3D(), c = new T.Color();
       // farmsteads scattered through the fields
       const barn = merge([[new T.BoxGeometry(1, 1, 1), 0, 2.5, 0, 9, 5, 15], [new T.ConeGeometry(1, 1, 4, 1), 0, 6.6, 0, 7.6, 3.2, 12.6], [new T.BoxGeometry(1, 1, 1), 9, 2, 3, 6, 4, 7], [new T.CylinderGeometry(1, 1, 1, 8), -8, 5, -4, 2.2, 10, 2.2]]);
       const farms = [];
       for (let i = 0; i < 9000 && farms.length < 1400; i++) {
         const x = r.range(-70000, 6500), z = r.range(-60000, 20000);
-        if (farmF(x, z, forestF(x, z)) < 0.6 || this.surfaceAt(x, z) !== 'grass' || this.rawHeight(x, z) < 1) continue;
+        if (farmF(x, z, forestF(x, z)) < 0.6 || this.surfaceAt(x, z) !== 'grass' || this.rawHeight(x, z) < -0.2 || this._keepOff(x, z)) continue;
         if (AIRPORTS.some((a) => Math.abs(x - a.x) < 800 && Math.abs(z - a.z) < 3600)) continue;
         farms.push([x, z]);
       }
       const fim = new T.InstancedMesh(barn, new T.MeshLambertMaterial(), farms.length), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428];
-      farms.forEach((p, i) => { d.position.set(p[0], 0, p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = r() * 6.28; d.updateMatrix(); fim.setMatrixAt(i, d.matrix); fim.setColorAt(i, c.set(cols[i % cols.length])); });
+      farms.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = r() * 6.28; d.updateMatrix(); fim.setMatrixAt(i, d.matrix); fim.setColorAt(i, c.set(cols[i % cols.length])); });
       fim.frustumCulled = false; this.scene.add(fim);
     }
 
@@ -1233,7 +1221,7 @@
           const a = r() * 6.283, rr = r.range(1500, 7500), x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
           if (x > c.x - 3900 && x < c.x - 950 && z > c.z - 1500 && z < c.z + 650) continue;
           const h = ok(x, z); if (h < 0 || this.roadPaths.some((pp) => pp.some((p, k) => k % 3 === 0 && Math.abs(p.x - x) < 220 && Math.abs(p.z - z) < 220))) continue;
-          const s = r.range(45, 150); put('mesa', x, h - 2, z, s, r.range(30, 95), s * r.range(0.7, 1.3), r() * 6.28, r.pick([0xc27a5c, 0xb86e52, 0xcc8a62, 0xa8644a, 0xd09070]));
+          const s = r.range(45, 150); put('mesa', x, h - 2, z, s, r.range(30, 95), s * r.range(0.7, 1.3), r() * 6.28, r.pick([0xc8b09c, 0xbca48e, 0xd2bca4, 0xb09a86, 0xd8c4ac]));
         } }
       // olive groves on the plains of the north and round Madaba, date palms by the Dead Sea and the desert towns
       const grove = (cx, cz, key, nx, nz, sp, hexes) => {
@@ -1312,6 +1300,11 @@
       });
       this.sceneryCount = 0; lists.forEach((l) => { this.sceneryCount += l.length; });
     }
+
+    // last thing before a frame is drawn: choose the ground patches this camera needs
+    view(camera) { this.land.update(camera); }
+    // how far the finest ground and the trees reach, from the graphics settings
+    setDetail(viewKm, fx) { this.land.range = clamp(viewKm / 46, 0.6, 1.4) * 8000; this.trees.far.value = clamp(2200 + 2400 * fx, 2800, 4700); }
 
     // ---------- minimap
     _map() {
