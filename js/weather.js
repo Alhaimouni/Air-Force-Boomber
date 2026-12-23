@@ -1,7 +1,8 @@
 // Weather: up to six separate patches ("cells") of rain, thunderstorm or fog, each covering only part of the map.
 //  - looks: every surface already goes through the fog step of its shader, so that is where a cell absorbs light. The path of
 //    the view ray through each cell is worked out exactly, so rain curtains, fog banks and cloud interiors need no extra
-//    geometry, can be flown through, and cost next to nothing when the sky is clear
+//    geometry, can be flown through, and cost next to nothing when the sky is clear. That sum is done once a frame for a coarse
+//    grid of points filling the view (112 x 64 directions, 32 distances); surfaces then only look the answer up
 //  - air: wind that grows with height, turbulence, and in storms an updraft beside a microburst that spreads out at the ground
 //  - numbers: visibility follows the rain rate (Atlas), fog is set by its visibility (Koschmieder), drops fall at 9 m/s
 (function () {
@@ -11,10 +12,14 @@
   // ---------- shader side
   // U[0]: number of cells, how deep the camera is inside a cloud, output exponent, haze density. Then three per cell:
   // centre x, z, radius, kind | absorption below, absorption in cloud, cloud base (or fog top), cloud top | shade, brightness below, at the top, lightning
-  const U = Array.from({ length: 1 + MAX * 3 }, () => new T.Vector4()), WU = { value: U }, SC = T.ShaderChunk;
+  const NU = 4 + MAX * 3, U = Array.from({ length: NU }, () => new T.Vector4()), WU = { value: U }, SC = T.ShaderChunk;
+  // last three: rows that turn a direction from the eye into a place on the screen
   U[0].z = 1;
+  const GX = 112, GY = 64, GZ = 32, COLS = 8, D0 = 40, D1 = 160000, fl = (v) => v.toFixed(1); // the grid of points, packed as a sheet of 8 x 4 tiles, one per distance; fog has a second such sheet above the first
+  const grid = new T.WebGLRenderTarget(GX * COLS, GY * GZ / COLS * 2, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+  const WT = { value: [grid.texture] }; // in a list, because three.js copies a bare texture for each material
   SC.common += `
-    uniform vec4 uWx[${1 + MAX * 3}]; float gWx = 1.0;
+    uniform vec4 uWx[${NU}]; uniform sampler2D uWxT[1]; float gWx = 1.0; vec4 gWv; bool gWd = false; bool wxNF = false;
     // how much sunlight reaches a point: dark under storm clouds, untouched above them
     float wxShade(vec3 p){
       float s = 1.0; int n = int(uWx[0].x);
@@ -25,7 +30,7 @@
     // ck scales the absorption of cloud, for sprites that are themselves the cloud
     vec3 wxPath(vec3 ro, vec3 d, float ck){
       int n = int(uWx[0].x); if (n == 0) return vec3(0.0); float L = length(d), tau = 0.0, lum = 0.0, mid = 0.0;
-      for (int i = 0; i < ${MAX}; i++) { if (i >= n) break; vec4 A = uWx[1 + i * 3], B = uWx[2 + i * 3], C = uWx[3 + i * 3];
+      for (int i = 0; i < ${MAX}; i++) { if (i >= n) break; vec4 A = uWx[1 + i * 3], B = uWx[2 + i * 3], C = uWx[3 + i * 3]; if (wxNF && A.w > 2.5) continue;
         float rr = A.w < 2.5 ? A.z * 0.84 : A.z; vec2 o = (ro.xz - A.xy) / rr, v = d.xz / rr; float a = max(dot(v, v), 1e-9), b = dot(o, v), c = dot(o, o) - 1.0, q = b * b - a * c; if (q <= 0.0 && A.w > 2.5) continue;
         q = sqrt(max(q, 0.0)); float t0 = max((-b - q) / a, 0.0), t1 = min((-b + q) / a, 1.0); if (t1 <= t0 && B.y <= 0.0) continue;
         float dy = abs(d.y) < 0.01 ? 0.01 : d.y, tb = (B.z - ro.y) / dy; vec2 w = ro.xz + d.xz * clamp(tb, t0, max(t0, t1));
@@ -43,18 +48,58 @@
         float up = clamp((ro.y + d.y * (c0 + min(c1, c0 + 400.0 / L)) * 0.5 - B.z) / max(B.w - B.z, 1.0), 0.0, 1.0);
         lum += low * (C.y + C.w * 0.3) + cld * (mix(C.y * 0.75, C.z, up * up) + C.w * 0.5); mid += (low + cld) * (l1 > l0 ? l0 : c0); tau += low + cld; }
       if (tau < 1e-4) return vec3(0.0); return vec3(lum / tau, 1.0 - exp(-tau), mid / tau * L); }
+    // the same answer from the grid, for a point d away from the eye: brightness x hiding, hiding, distance (km) x hiding, sunlight reaching the point
+    vec4 wxGet(vec3 d){
+      float L = length(d), t = clamp(log2(L / ${fl(D0)}) * ${((GZ - 1) / Math.log2(D1 / D0)).toFixed(5)}, 0.0, ${fl(GZ - 1)}), i = min(floor(t), ${fl(GZ - 2)});
+      vec2 q = clamp(vec2(dot(uWx[${NU - 3}].xyz, d), dot(uWx[${NU - 2}].xyz, d)) / max(dot(uWx[${NU - 1}].xyz, d), 1e-4) * 0.5 + 0.5, 0.0, 1.0) * vec2(${fl(GX - 1)}, ${fl(GY - 1)}) + 0.5;
+      #define WXT(k) texture2D(uWxT[0], (q + vec2(mod(k, ${fl(COLS)}), floor((k) / ${fl(COLS)})) * vec2(${fl(GX)}, ${fl(GY)})) / vec2(${fl(GX * COLS)}, ${fl(GY * GZ / COLS * 2)}))
+      vec4 r = mix(WXT(i), WXT(i + 1.0), t - i); r.xyz *= min(1.0, L / ${fl(D0)});
+      if (uWx[${NU - 1}].w > 0.5) { vec4 f = mix(WXT(i + ${fl(GZ)}), WXT(i + ${fl(GZ + 1)}), t - i); if (f.x > 1e-6) { // fog lies in a thin flat layer, so how much of the ray is inside it is worked out here, exactly
+        float y0 = cameraPosition.y, y1 = y0 + d.y, top = f.y / f.x, k = clamp((top - min(y0, y1)) / max(abs(d.y), 0.05), 0.0, 1.0), a = (1.0 - exp(-f.x * 0.01 * L * k)) * (1.0 - r.y);
+        r.x += f.z / f.x * a; r.y += a; r.z += (y0 > top ? (1.0 - k) * L * 0.001 : 0.0) * a; } }
+      return r; }
+    // fog for the grid: mean absorption (x 100) over the part of the ray below its top, that x height of the top, that x brightness
+    vec4 wxFog(vec3 ro, vec3 d){
+      vec4 o = vec4(0.0); int n = int(uWx[0].x);
+      for (int i = 0; i < ${MAX}; i++) { if (i >= n) break; vec4 A = uWx[1 + i * 3], B = uWx[2 + i * 3], C = uWx[3 + i * 3]; if (A.w < 2.5) continue;
+        vec2 p = (ro.xz - A.xy) / A.z, v = d.xz / A.z; float a = max(dot(v, v), 1e-9), b = dot(p, v), c = dot(p, p) - 1.0, q = b * b - a * c; if (q <= 0.0) continue; q = sqrt(q);
+        float dy = abs(d.y) < 0.01 ? 0.01 : d.y, t0 = max((-b - q) / a, 0.0), t1 = min((-b + q) / a, 1.0), tb = clamp((B.z - ro.y) / dy, 0.0, 1.0); vec2 w = ro.xz + d.xz * clamp(tb, t0, max(t0, t1));
+        float wob = sin(w.x * 0.0023 + 2.0 * sin(w.y * 0.0011)) * sin(w.y * 0.0019 + 1.3 * sin(w.x * 0.0013)) + 0.4 * sin(w.x * 0.0071 + w.y * 0.0053), top = B.z + wob * 0.12 * min(B.z, 220.0);
+        tb = clamp((top - ro.y) / dy, 0.0, 1.0); float s0 = d.y > 0.0 ? 0.0 : tb, s1 = d.y > 0.0 ? tb : 1.0, l0 = max(t0, s0), l1 = min(t1, s1); vec2 g = p + v * (d.y > 0.0 ? s1 : s0), e = (w - A.xy) / A.z;
+        float m = s1 - s0 < 0.003 ? max(0.0, 1.0 - dot(g, g)) : l1 > l0 ? WXI(l0, l1) / (s1 - s0) : 0.0;
+        m *= B.x * 100.0 * mix(1.0, smoothstep(0.02, 0.45, 1.0 - dot(e, e) + wob * 0.22), smoothstep(0.0, 120.0, ro.y - B.z)); o += vec4(m, m * top, m * (C.y + C.w * 0.3), 0.0); }
+      return o; }
+    vec3 wxSee(vec4 r){ return r.y > 0.002 ? vec3(r.x / r.y, r.y, r.z / r.y * 1000.0) : vec3(0.0); }
     vec3 wxMix(vec3 c, vec3 haze, vec3 w, float ex){ vec3 g = mix(haze, vec3(dot(haze, vec3(0.3, 0.5, 0.2))), 0.72) * pow(max(w.x, 0.0), ex); float k = w.z * uWx[0].w; return mix(c, mix(g, haze, 1.0 - exp(-k * k)), w.y); }
   `;
   SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogW;');
   SC.fog_vertex = SC.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogW = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;');
   SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogW;');
-  SC.fog_fragment = SC.fog_fragment.replace(/#endif\s*$/, '\n\tif (uWx[0].x > 0.5) { vec3 wxp = wxPath(cameraPosition, vFogW, 1.0); if (wxp.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, fogColor, wxp, uWx[0].z); }\n#endif');
+  SC.fog_fragment = SC.fog_fragment.replace(/#endif\s*$/, '\n\tif (uWx[0].x > 0.5) { if (!gWd) gWv = wxGet(vFogW); vec3 wxp = wxSee(gWv); if (wxp.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, fogColor, wxp, uWx[0].z); }\n#endif');
   SC.lights_fragment_end += `
     #ifdef USE_FOG
-      if (uWx[0].x > 0.5) { gWx = wxShade(cameraPosition + vFogW); reflectedLight.directDiffuse *= gWx; reflectedLight.directSpecular *= gWx * gWx; float wa = 0.38 + 0.62 * gWx; reflectedLight.indirectDiffuse *= wa; reflectedLight.indirectSpecular *= wa; }
+      if (uWx[0].x > 0.5) { gWv = wxGet(vFogW); gWd = true; gWx = gWv.w; reflectedLight.directDiffuse *= gWx; reflectedLight.directSpecular *= gWx * gWx; float wa = 0.38 + 0.62 * gWx; reflectedLight.indirectDiffuse *= wa; reflectedLight.indirectSpecular *= wa; }
     #endif`;
-  Object.keys(T.ShaderLib).forEach((k) => { const u = T.ShaderLib[k].uniforms; if (u && u.fogColor) u.uWx = WU; });
-  T.UniformsLib.fog.uWx = WU;
+  Object.keys(T.ShaderLib).forEach((k) => { const u = T.ShaderLib[k].uniforms; if (u && u.fogColor) { u.uWx = WU; u.uWxT = WT; } });
+  T.UniformsLib.fog.uWx = WU; T.UniformsLib.fog.uWxT = WT;
+
+  // fills the grid: one small draw, before the frame
+  const fillMat = new T.ShaderMaterial({ depthTest: false, depthWrite: false, fog: false, uniforms: { uWx: WU, eye: { value: new T.Vector3() }, vx: { value: new T.Vector3() }, vy: { value: new T.Vector3() }, vz: { value: new T.Vector3() } },
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `#include <common>
+      uniform vec3 eye; uniform vec3 vx; uniform vec3 vy; uniform vec3 vz;
+      void main(){ vec2 g = floor(gl_FragCoord.xy), k = floor(g / vec2(${fl(GX)}, ${fl(GY)})), q = (g - k * vec2(${fl(GX)}, ${fl(GY)})) / vec2(${fl(GX - 1)}, ${fl(GY - 1)}) * 2.0 - 1.0;
+        vec3 d = normalize(vz + vx * q.x + vy * q.y) * ${fl(D0)} * exp2((k.x + k.y * ${fl(COLS)}) * ${(Math.log2(D1 / D0) / (GZ - 1)).toFixed(6)}); if (g.y >= ${fl(GY * GZ / COLS)}) { d = d * exp2(${(-Math.log2(D1 / D0) / (GZ - 1) * GZ).toFixed(6)}); gl_FragColor = uWx[${NU - 1}].w > 0.5 ? wxFog(eye, d) : vec4(0.0); return; }
+        wxNF = true; vec3 w = wxPath(eye, d, 1.0);
+        gl_FragColor = vec4(w.x * w.y, w.y, w.z * w.y * 0.001, wxShade(eye + d)); }` });
+  const fillScene = new T.Scene(), fillCam = new T.Camera(), fillGeo = new T.BufferGeometry(); fillGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  { const m = new T.Mesh(fillGeo, fillMat); m.frustumCulled = false; fillScene.add(m); }
+  function fillGrid(R, camera, fog) {
+    camera.updateMatrixWorld(); const e = camera.matrixWorld.elements, P = camera.projectionMatrix.elements, u = fillMat.uniforms, n = NU - 3;
+    u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.vx.value.set(e[0], e[1], e[2]).multiplyScalar(1 / P[0]); u.vy.value.set(e[4], e[5], e[6]).multiplyScalar(1 / P[5]); u.vz.value.set(-e[8], -e[9], -e[10]);
+    U[n].set(e[0] * P[0], e[1] * P[0], e[2] * P[0], 0); U[n + 1].set(e[4] * P[5], e[5] * P[5], e[6] * P[5], 0); U[n + 2].set(-e[8], -e[9], -e[10], fog ? 1 : 0);
+    const t = R.getRenderTarget(); R.setRenderTarget(grid); R.render(fillScene, fillCam); R.setRenderTarget(t);
+  }
 
   // ---------- rain that streaks past the camera: one draw call, moved entirely by the GPU
   const BOX = 34, DROPS = 3600;
@@ -224,6 +269,7 @@
       this.at(p.x, p.y, p.z, V); U[0].set(n, Math.max(V.cloud, V.under), post ? 1 : 0.4545, density);
       for (let i = 0; i < n; i++) { const c = this.cells[i], k = c.fade; U[1 + i * 3].set(c.x, c.z, c.R, c.k); U[2 + i * 3].set(c.sig * k * (c.k < 3 ? 1.25 : 1.4), c.sc * k, c.base, c.top);
         U[3 + i * 3].set(c.shade * k, c.k === 3 ? 0.95 + 0.4 * smoothstep(c.base - 60, c.base + 200, p.y) : c.k === 2 ? 0.3 : 0.5, c.k === 2 ? 1.25 : 1.15, c.flash); }
+      if (n) fillGrid(G.game.renderer, camera, this.cells.some((c) => c.k === 3));
       const m = this.rain, rk = on && !jump ? clamp(Math.sqrt(V.rain / 60), 0, 1) : 0; m.visible = rk > 0.04;
       if (m.visible) { // drops fall at 9 m/s in the moving air; what you see is their motion past the camera while the eye's shutter is open
         const u = m.material.uniforms, a = this.amb, vx = a.x * 1.3 - this.camV.x, vy = -9 - this.camV.y, vz = a.z * 1.3 - this.camV.z, o = u.off.value, v = Math.hypot(vx, vy, vz), ex = Math.min(0.02, 2.8 / v);
@@ -241,5 +287,5 @@
     }
     windText(w) { w = w || this.amb; const s = Math.hypot(w.x, w.z); return s < 0.5 ? 'calm' : String(Math.round((Math.atan2(-w.x, w.z) * 57.2958 + 360) % 360 / 10) * 10 || 360).padStart(3, '0') + '° ' + Math.round(s * G.KTS) + ' kt'; }
   }
-  G.WX = { u: WU, glass: { value: new T.Vector3() }, MODES, MAX, Weather, PUFFS: 135 };
+  G.WX = { u: WU, t: WT, glass: { value: new T.Vector3() }, MODES, MAX, Weather, PUFFS: 135 };
 })();

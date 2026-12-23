@@ -81,7 +81,7 @@
     const glow = new T.Mesh(new T.SphereGeometry(R * 1.012, 96, 72), new T.MeshBasicMaterial({ color: 0x6fb4ff, transparent: true, opacity: 0.16, side: T.BackSide, depthWrite: false, fog: false }));
     glow.material.onBeforeCompile = (sh) => { // the glow of the air is hidden behind rain and cloud like the sky is
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <project_vertex>', '#include <project_vertex>\nvGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <opaque_fragment>', 'if (uWx[0].x > 0.5) diffuseColor.a *= 1.0 - wxPath(cameraPosition, normalize(vGw - cameraPosition) * 160000.0, 1.0).y;\n#include <opaque_fragment>'); };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <opaque_fragment>', 'if (uWx[0].x > 0.5) diffuseColor.a *= 1.0 - wxGet(normalize(vGw - cameraPosition) * 160000.0).y;\n#include <opaque_fragment>'); };
     glow.position.copy(globe.position); glow.frustumCulled = false; scene.add(glow);
   })();
   (function buildMoon() {

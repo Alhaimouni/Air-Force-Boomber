@@ -341,7 +341,7 @@
   function makeSky(k) { // k: brightness, for the copy that lights the scene
     const mat = new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
-      uniforms: { sun: { value: SUN }, space: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, haze: { value: new T.Color(0xa9c3dc) }, uWx: k ? { value: Array.from({ length: G.WX.u.value.length }, () => new T.Vector4()) } : G.WX.u },
+      uniforms: { sun: { value: SUN }, space: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, haze: { value: new T.Color(0xa9c3dc) }, uWx: k ? { value: Array.from({ length: G.WX.u.value.length }, () => new T.Vector4()) } : G.WX.u, uWxT: G.WX.t },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p; }',
       fragmentShader: `#include <common>
         varying vec3 vDir; uniform vec3 sun; uniform float space; uniform float gain; uniform float disc; uniform vec3 haze;
@@ -359,7 +359,7 @@
           gl_FragColor = vec4(c * gain, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          if (uWx[0].x > 0.5) { vec3 w = wxPath(cameraPosition, d * 160000.0, 1.0); if (w.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, uWx[0].z < 0.9 ? pow(haze, vec3(0.4545)) : haze, w, uWx[0].z); }
+          if (uWx[0].x > 0.5) { vec3 w = wxSee(wxGet(d * 160000.0)); if (w.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, uWx[0].z < 0.9 ? pow(haze, vec3(0.4545)) : haze, w, uWx[0].z); }
         }`
     });
     const m = new T.Mesh(new T.SphereGeometry(1000, 32, 16), mat);
