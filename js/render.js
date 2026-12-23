@@ -95,7 +95,7 @@
     constructor(renderer) {
       const mk = (n) => { const dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.format = T.DepthFormat; dt.minFilter = dt.magFilter = T.NearestFilter; return new T.WebGLRenderTarget(n, n, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); };
       this.r = renderer; this.a = mk(1024); this.b = mk(512); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.5, 6); this.cam.layers.set(3); this.s = new T.Scene(); this.s.matrixWorldAutoUpdate = false;
-      this.s.overrideMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); G.nearDepth(this.s.overrideMaterial); this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); this.m = new T.Matrix4(); this.c = new T.Vector3(); this.f = new T.Vector3(); this.d = new T.Vector3(); CK.tCkS.value = this.a.depthTexture; CK.tCkA.value = this.b.depthTexture;
+      this.s.overrideMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); G.nearDepth(this.s.overrideMaterial); this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); this.m = new T.Matrix4(); this.c = new T.Vector3(); this.f = new T.Vector3(); this.d = new T.Vector3(); this.e = new T.Vector3(); this.l = new T.Vector3(); CK.tCkS.value = this.a.depthTexture; CK.tCkA.value = this.b.depthTexture;
     }
     draw(rt, dir, out, view, keep) {
       const c = this.cam; c.position.copy(this.c).addScaledVector(dir, 3); c.up.copy(this.f); if (Math.abs(this.f.dot(dir)) > 0.95) c.up.set(0, 1, 0); c.lookAt(this.c); c.updateMatrixWorld(); c.updateProjectionMatrix();
@@ -106,8 +106,10 @@
       CK.uCk.value = on ? 1 : 0; if (!on) return; const R = this.r, rt = R.getRenderTarget(), au = R.shadowMap.autoUpdate, h = P.half, c = this.cam;
       cockpit.updateWorldMatrix(true, true); this.s.children = [cockpit]; c.left = c.bottom = -h; c.right = c.top = h; R.shadowMap.autoUpdate = false;
       this.c.copy(P.mid).applyMatrix4(cockpit.matrixWorld); this.f.set(0, 0, -1).transformDirection(cockpit.matrixWorld);
-      this.draw(this.a, G.SUN, CK.mCkS.value, view); this.d.copy(P.sky).transformDirection(cockpit.matrixWorld); // the sky map is fixed to the cockpit, so it is only redrawn now and then for the moving arms
-      const now = performance.now(), keep = this.who === cockpit && now - this.t < 150; if (!keep) { this.t = now; this.who = cockpit; } this.draw(this.b, this.d, CK.mCkA.value, view, keep); CK.uCkD.value.copy(this.d).transformDirection(view.matrixWorldInverse);
+      // the sun map is redrawn when the aircraft has turned by a quarter of a degree against the sun, or ten times a second for the moving hands
+      const now = performance.now(), same = this.who === cockpit, l = this.e.copy(G.SUN).transformDirection(this.m.copy(cockpit.matrixWorld).invert()), hold = same && now - this.ts < 100 && l.distanceToSquared(this.l) < 2e-5;
+      if (!hold) { this.ts = now; this.l.copy(l); } this.draw(this.a, this.d.copy(this.l).transformDirection(cockpit.matrixWorld), CK.mCkS.value, view, hold); this.d.copy(P.sky).transformDirection(cockpit.matrixWorld); // the sky map is fixed to the cockpit, so it is only redrawn now and then for the moving arms
+      const keep = same && now - this.t < 150; if (!keep) { this.t = now; this.who = cockpit; } this.draw(this.b, this.d, CK.mCkA.value, view, keep); CK.uCkD.value.copy(this.d).transformDirection(view.matrixWorldInverse);
       CK.uCkP.value.set(1 / 1024, 1 / 512, P.dim, 0.075 / (2 * h)); this.s.children = []; R.setRenderTarget(rt); R.shadowMap.autoUpdate = au;
     }
   }
