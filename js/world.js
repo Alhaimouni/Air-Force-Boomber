@@ -144,7 +144,8 @@
     }
     quad(a, b, c, d, col, fac, u0, u1, v0, v1) {
       fac = fac || F0;
-      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+      const e = d[0] === a[0] && d[1] === a[1] && d[2] === a[2] ? c : d; // a wall that starts at nothing is a triangle: without this it has no direction and shines white
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       u0 = u0 || 0; u1 = u1 || 0; v0 = v0 || 0; v1 = v1 || 0;
@@ -270,6 +271,7 @@
         float fnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fhash(i), fhash(i+vec2(1,0)), f.x), mix(fhash(i+vec2(0,1)), fhash(i+vec2(1,1)), f.x), f.y); }
         float aab(float x, float a, float b, float w){ w = max(w, 1e-4); return clamp((x - a) / w + 0.5, 0.0, 1.0) * clamp((b - x) / w + 0.5, 0.0, 1.0); }
         // look through the window into a box-shaped room: p = place on the pane, d = view ray in room units
+        ${G.Sky.POOL} vec3 gWin = vec3(0.0);
         vec3 room(vec2 p, vec3 d, float h, float far){
           vec3 base = mix(vec3(0.16,0.155,0.15), vec3(0.3,0.28,0.25), h); if (far > 0.99) return base * 0.42;
           vec3 inv = 1.0 / (abs(d) + 1e-4); vec2 lim = vec2(d.x > 0.0 ? 1.0 - p.x : p.x, d.y > 0.0 ? 1.0 - p.y : p.y) * inv.xy; float tz = 1.4 * inv.z, t = min(tz, min(lim.x, lim.y));
@@ -319,7 +321,10 @@
             vec3 refl = curtain ? mix(vec3(0.42), tint * 1.5, 0.6) * 0.95 + 0.06 : vec3(0.16, 0.18, 0.2);
             vec3 voidC = inside * 0.42 * (1.0 - 0.6 * soot); voidC = mix(voidC, vec3(0.2,0.195,0.185) * (0.7 + 0.5 * tex), step(f.y, 0.09) * lod * step(st, 3.5)); // floor slab showing in an empty frame
             vec3 c = mix(wall, g, wmA); c = mix(c, voidC, wmA * open); c += vec3(0.55,0.62,0.64) * lines * wm;
-            diffuseColor.rgb = c; gGlass = glassA; gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
+            diffuseColor.rgb = c; gGlass = glassA;
+            { // rooms with the lights on after dark: single windows in houses, whole stretches of floor in offices
+              vec4 sk = uWx[${G.WX.S0}]; if (sk.z > 0.0) { float who = curtain || st > 2.5 ? fhash(floor(vec2(id.x / 5.0 + h3 * 0.7, id.y)) + vFacade.w * 2.3) * 0.75 + hsh * 0.25 : hsh; float grp = fhash(floor(id / vec2(7.0, 3.0)) + vFacade.w * 3.1), far2 = 1.0 - smoothstep(0.12, 0.3, max(fw.x / 7.0, fw.y / 3.0)); float lit = mix(sk.z * mix(0.45, 0.25 + 1.1 * grp * grp, far2), step(who, sk.z), lod); vec3 lamp = mix(vec3(1.0, 0.62, 0.30), curtain ? vec3(0.86, 0.94, 1.0) : vec3(1.0, 0.80, 0.55), curtain ? step(0.35, h2) : h2);
+                gWin = lamp * lit * glassA * (1.0 - span) * (1.0 - min(1.0, dmg * 1.6)) * step(uLv, 0.01) * mix(0.34 + inside * 2.6, vec3(0.62), near) * (curtain ? 0.5 : 0.95) * (0.65 + 0.7 * fhash(id.yx + 5.5)); } } gSpec = refl * (1.0 - 0.35 * span) ; gRough = mix(0.17, 0.07, lod) + crack * 0.2;
             gTilt = ((vec2(hsh, h2) - 0.5) * 0.011 + (wf - 0.5) * vec2(0.004, 0.006) + crack * (vec2(fhash(id + floor(wf * 3.0)), pr) - 0.5) * 0.16) * lod;
           } else { diffuseColor.rgb *= 0.86 + 0.16 * big + 0.16 * (tex - 0.5) * clamp(1.0 - dist / 900.0, 0.0, 1.0); }
           soot = clamp(soot, 0.0, 1.0); float sk = smoothstep(0.0, 0.75, soot * (0.75 + 0.6 * tex)); diffuseColor.rgb *= mix(1.0, 0.13, sk); gGlass *= 1.0 - sk * 0.7;
@@ -331,46 +336,18 @@
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (gRough > 0.0) roughnessFactor = mix(roughnessFactor, gRough, gGlass);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (gGlass > 0.05) { vec3 bU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), bT = cross(bU, normal); normal = normalize(normal + bT * gTilt.x + bU * gTilt.y); }')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(3.6, 0.75, 0.1) * gHot;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(3.6, 0.75, 0.1) * gHot + gWin; if (uWx[' + G.WX.S0 + '].y > 0.0 && vWo.y < 40.0) totalEmissiveRadiance += diffuseColor.rgb * (vWo.y < 1.2 && vFacade.z < 0.5 ? lampPool(vWo.xz) * 0.8 : vec3(1.0, 0.62, 0.30) * 0.16 * uWx[' + G.WX.S0 + '].y * exp(-max(vWo.y - 2.0, 0.0) / 9.0));')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, gSpec, gGlass);');
+  };
+  // paved ground that shows the pools of light under the street lamps
+  G.lampLit = function (m) {
+    m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <project_vertex>', '#include <project_vertex>\nvLp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;\n' + G.Sky.POOL).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uWx[' + G.WX.S0 + '].y > 0.0) totalEmissiveRadiance += diffuseColor.rgb * lampPool(vLp.xz) * 0.8;'); }; return m;
   };
   function makeCityMaterial(env) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0, side: T.DoubleSide });
     m.onBeforeCompile = cityPatch; G.sunShadow(m); if (env) { m.envMap = env; m.envMapIntensity = 1; } return m;
   }
-
-  // ---------- sky
-  const SUN = new T.Vector3(0.45, 0.62, 0.64).normalize();
-  G.SUN = SUN;
-  function makeSky(k) { // k: brightness, for the copy that lights the scene
-    const mat = new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
-      uniforms: { sun: { value: SUN }, space: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, haze: { value: new T.Color(0xa9c3dc) }, uWx: k ? { value: Array.from({ length: G.WX.u.value.length }, () => new T.Vector4()) } : G.WX.u, uWxT: G.WX.t },
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p; }',
-      fragmentShader: `#include <common>
-        varying vec3 vDir; uniform vec3 sun; uniform float space; uniform float gain; uniform float disc; uniform vec3 haze;
-        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-        float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
-        void main(){ vec3 d = normalize(vDir); float h = max(d.y, 0.0), s = max(dot(d, sun), 0.0);
-          vec3 zen = vec3(0.045,0.135,0.40), mid = vec3(0.17,0.34,0.66);
-          vec3 c = mix(mid, zen, pow(h, 0.62)); c = mix(haze * 1.04, c, 1.0 - exp(-h * 7.5));
-          c = mix(c, haze, smoothstep(0.0, -0.05, d.y));
-          c += vec3(1.0,0.82,0.55) * (pow(s, 7.0) * 0.12 + pow(s, 60.0) * 0.35) * (0.4 + 0.6 * exp(-h * 1.5));       // glow round the sun
-          if (d.y > 0.02) { vec2 q = d.xz / (d.y + 0.12); q += (vec2(ns(q * 1.7), ns(q * 1.7 + 9.0)) - 0.5) * 0.7;               // high thin cirrus
-            float n = ns(q * vec2(1.1, 3.6)) * 0.5 + ns(q * vec2(2.6, 9.0) + 4.0) * 0.3 + ns(q * vec2(6.0, 21.0) + 8.0) * 0.2;
-            float m = smoothstep(0.5, 0.82, n) * smoothstep(0.35, 0.7, ns(q * 0.45 + 2.0)) * smoothstep(0.02, 0.2, d.y); c = mix(c, vec3(0.86,0.9,0.96) + vec3(0.8,0.7,0.5) * pow(s, 12.0), m * 0.3); }
-          c *= (1.0 - space); c += vec3(1.0,0.93,0.8) * (smoothstep(0.99955, 0.99985, s) * 45.0 + pow(s, 1600.0) * 3.0) * disc;
-          gl_FragColor = vec4(c * gain, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          if (uWx[0].x > 0.5) { vec3 w = wxSee(wxGet(d * 160000.0)); if (w.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, uWx[0].z < 0.9 ? pow(haze, vec3(0.4545)) : haze, w, uWx[0].z); }
-        }`
-    });
-    const m = new T.Mesh(new T.SphereGeometry(1000, 32, 16), mat);
-    m.frustumCulled = false; m.renderOrder = -10;
-    return m;
-  }
-  G.makeSky = makeSky;
 
   function runwayTexture() {
     const W = 256, H = 4096, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -423,13 +400,13 @@
     constructor(scene, cityEnv) {
       this.scene = scene;
       this.buildings = []; this.grid = new Map(); this.collapsing = []; this.sams = []; this.cityGroups = []; this.curGroup = null;
-      this.paved = [];
+      this.paved = []; this.lamps = [];
       this.cityMat = makeCityMaterial(cityEnv); this.hits = []; this.hitT = 0; this.now = 0; this.farDirty = true;
       this.destroyedCount = 0; this.targetCount = 0;
       this._terrain(); AIRPORTS.forEach((a, i) => this._airport(a, i)); this._carrier(); this._spaceCenter();
       G.buildCity(this); this._roads();
       this._batch();
-      this._trees(); this._scenery(); this.devhouse = new G.DevHouse(this);
+      this._trees(); this._scenery(); this._nightLamps(); this.devhouse = new G.DevHouse(this);
       this._map();
     }
 
@@ -532,7 +509,7 @@
             float thash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
             ${TR.CLOUDS}`)
           .replace('#include <color_fragment>', `
-            vec3 gN; 
+            vec3 gN; float gRd = 0.0;
             {
               vec2 p = vTp.xz; vec4 geo = texture2D(tGeo, ${GUV}); if (geo.a < 0.02) discard; // deep under water
               vec2 uv = p / ${SIZE.toFixed(1)} + 0.5; vec4 cov = texture2D(tCover, uv), lin = texture2D(tLines, uv);
@@ -586,14 +563,15 @@
               // beaches, darker where the waves reach
               float bh = h + (dC.r - 0.5) * 1.2, sand = smoothstep(-0.4, -1.4, bh); float ocean = max(smoothstep(2000.0, 6000.0, p.x), smoothstep(74000.0, 80000.0, max(abs(p.x), abs(p.y)))); // lakes and rivers have muddy, grown-over banks instead
               c = mix(c, mix(vec3(0.150, 0.150, 0.085), vec3(0.50, 0.42, 0.28), max(ocean, des * 0.8)) * (0.85 + 0.3 * dD.r), sand); c *= 1.0 - 0.45 * smoothstep(-4.4, -5.6, bh);
-              float road = smoothstep(0.32, 0.5, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0); c = mix(c, vec3(0.10), road * 0.8); // the road itself is a mesh; this only carries it into the distance
+              float road = smoothstep(0.32, 0.5, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0); c = mix(c, vec3(0.10), road * 0.8); gRd = smoothstep(0.2, 0.6, lin.r) * clamp(dst / 9000.0 - 0.2, 0.0, 1.0) * (0.25 + lin.g); // the road itself is a mesh; this only carries it into the distance
               // far off, the thinned-out mesh is too coarse to hold a river: there the water is painted from the fine map
               float wtr = smoothstep(0.53, 0.47, geo.a) * smoothstep(4500.0, 7500.0, dst); c = mix(c, mix(vec3(0.05, 0.13, 0.22), vec3(0.24, 0.36, 0.50), pow(1.0 - clamp((cameraPosition.y - h) / dst, 0.0, 1.0), 3.0)), wtr); bump *= 1.0 - wtr;
               diffuseColor.rgb = c * clamp(0.42 + geo.b, 0.62, 1.22);
               sl += bump; gN = normalize(vec3(sl.x, sqrt(max(1.0 - dot(sl, sl), 0.06)), sl.y));
             }`)
+          .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.6, 0.28) * 0.10 * gRd * uWx[' + G.WX.S0 + '].y;') // lit highways
           .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
-          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vTp.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.38 + 0.62 * gWx) * mix(vec3(0.10, 0.10, 0.08), vec3(0.17, 0.25, 0.38), gN.y * 0.5 + 0.5);');
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vTp.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * uWx[' + (G.WX.S0 + 3) + '].rgb * (0.38 + 0.62 * gWx) * mix(vec3(0.10, 0.10, 0.08), vec3(0.17, 0.25, 0.38), gN.y * 0.5 + 0.5);');
       };
       G.sunShadow(landMat);
       this.land = new TR.Land(this.scene, hs, SIZE, landMat); heightU.value = this.land.tex;
@@ -657,7 +635,7 @@
       const sc = this.scene, ox = ap.x, oz = ap.z, main = idx === 0;
       if (!this.rwMat) {
         this.rwMat = new T.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.9 }); G.sunShadow(this.rwMat);
-        this.apMat = new T.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.95 }); G.sunShadow(this.apMat);
+        this.apMat = new T.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.95 }); G.lampLit(this.apMat); G.sunShadow(this.apMat);
         this.shoulderMat = new T.MeshStandardMaterial({ color: 0x55585a, roughness: 0.95 });
         this.roadMat = new T.MeshStandardMaterial({ color: 0x2f3134, roughness: 0.95 });
       }
@@ -676,15 +654,11 @@
       if (main) { slab(-410, -390, -4200, 1200, this.roadMat); slab(-390, 130, 1185, 1200, this.roadMat); }
       else if (!ap.noLink) { const t = CITIES.find((c) => c.name === ap.city), tx = t.x - ox; if (tx > 0) slab(560, tx - t.r, -410, -395, this.roadMat); else slab(tx + t.r, -42, -210, -195, this.roadMat); }
       // lights
-      const lp = [], lc = [];
-      const L = (x, z, r, g, b) => { lp.push(x + ox, 0.5, z + oz); lc.push(r, g, b); };
+      const L = (x, z, r, g, b) => { this.lamps.push([x + ox, 0.6, z + oz, r, g, b, 1.5, 0.45]); };
       for (let z = -1800; z <= 1800; z += 60) { L(-31, z, 1, 0.95, 0.8); L(31, z, 1, 0.95, 0.8); }
       for (let x = -27; x <= 27; x += 6) { L(x, 1802, 0.1, 1, 0.2); L(x, -1802, 1, 0.1, 0.1); }
       for (let i = 1; i <= 14; i++) for (let k = -1; k <= 1; k++) L(k * 3, 1800 + i * 30, 1, 1, 1);
       for (let z = -1740; z <= 1740; z += 90) L(145, z, 0.2, 0.4, 1);
-      const lg = new T.BufferGeometry();
-      lg.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); lg.setAttribute('color', new T.Float32BufferAttribute(lc, 3));
-      sc.add(new T.Points(lg, new T.PointsMaterial({ size: 4, vertexColors: true, sizeAttenuation: false, fog: false, toneMapped: false })));
       // buildings
       const steel = [0x9aa3aa, 0xb7b9b4, 0x8c959c, 0xa9a08c], nh = main ? 4 : 2;
       for (let i = 0; i < nh; i++) {
@@ -1096,6 +1070,18 @@
       m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
     }
 
+    // everything that is a point of light at night
+    _nightLamps() {
+      const r = G.rng(77), Q = this.lamps;
+      CITIES.forEach((c) => { const R = Math.max(c.r, c.rz || 0) + 200, st = c.r > 2500 ? 105 : 84; for (let x = c.x - R; x < c.x + R; x += st) for (let z = c.z - R; z < c.z + R; z += st) { if (G.cityDn(c, x, z) > 1) continue; const w = r(), cool = w > 0.7; Q.push([x + r.range(-9, 9), 8.5, z + r.range(-9, 9), 1, cool ? 0.86 : 0.6, cool ? 0.7 : 0.26, 0.75 + 0.5 * r(), 0]); } });
+      this.buildings.forEach((b) => { if (b.top > 110 && b.hw < 90) Q.push([b.x, b.top + 1.5, b.z, 1, 0.06, 0.03, 1.1, 0]); }); // warning lights for aircraft
+      const blocked = (p) => CITIES.some((c) => Math.abs(p.x - c.x) < c.r + 300 && Math.abs(p.z - c.z) < c.r + 300 && G.cityDn(c, p.x, p.z) < 1.03) || AIRPORTS.some((a) => Math.abs(p.x - a.x) < 820 && Math.abs(p.z - a.z) < 2000);
+      const y = (p) => Math.max(p.y, SEA + 5) + 2.6;
+      (this.roadPaths || []).forEach((pts) => { const ph = [r(), r()]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (blocked(a) || blocked(b)) continue; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * 6, nz = (b.x - a.x) / l * 6;
+        if (i % 3 < 2) Q.push([a.x + nx, y(a), a.z + nz, 1, 0.95, 0.82, 1, 0, [b.x + nx, y(b), b.z + nz], ph[0]]); if (i % 4) Q.push([b.x - nx, y(b), b.z - nz, 1, 0.95, 0.82, 1, 0, [a.x - nx, y(a), a.z - nz], ph[1]]); } });
+      this.lampMesh = G.Sky.makeLamps(Q); this.scene.add(this.lampMesh); this.lamps = null;
+    }
+
     // ground kept clear of trees and farms: airports, the space center, roads and their verges
     _keepOff(x, z) {
       if (this.roadDist[Math.round((z + HALF) / CELL) * (N + 1) + Math.round((x + HALF) / CELL)] < 75) return true;
@@ -1129,7 +1115,7 @@
         const x = r.range(-70000, 6500), z = r.range(-60000, 20000);
         if (farmF(x, z, forestF(x, z)) < 0.6 || this.surfaceAt(x, z) !== 'grass' || this.rawHeight(x, z) < -0.2 || this._keepOff(x, z)) continue;
         if (AIRPORTS.some((a) => Math.abs(x - a.x) < 800 && Math.abs(z - a.z) < 3600)) continue;
-        farms.push([x, z]);
+        farms.push([x, z]); if (farms.length % 3) this.lamps.push([x + 6, this.rawHeight(x, z) + 4, z + 6, 1, 0.72, 0.4, 0.7, 0]);
       }
       const fim = new T.InstancedMesh(barn, new T.MeshLambertMaterial(), farms.length), cols = [0x8a3a2c, 0xd8d2c0, 0x6e5a48, 0xa8a49a, 0x7a3428];
       farms.forEach((p, i) => { d.position.set(p[0], this.rawHeight(p[0], p[1]), p[1]); d.scale.setScalar(r.range(0.9, 1.5)); d.rotation.y = r() * 6.28; d.updateMatrix(); fim.setMatrixAt(i, d.matrix); fim.setColorAt(i, c.set(cols[i % cols.length])); });
@@ -1285,6 +1271,7 @@
       late.forEach((q) => { if (ok(q[1], q[2]) >= 0 && clear(q[1], q[2], q[5] || 6)) put(q[0], q[1], 0, q[2], q[0] === 'flatHouse' ? 0.8 : 1, q[0] === 'flatHouse' ? 0.8 : 1, q[0] === 'flatHouse' ? 0.8 : 1, q[3], q[4]); });
       // nothing else (rocks, houses, trees) may stand in a field
       lists.forEach((list, key) => { if (flatKeys[key]) return; let n = 0; for (let i = 0; i < list.length; i++) { const it = list[i]; if (clear(it[0], it[2], key === 'greenhouse' ? 26 : 4)) list[n++] = it; } list.length = n; });
+      ['flatHouse', 'flatHouse2', 'gableHouse', 'minaret', 'steeple'].forEach((k) => { (lists.get(k) || []).forEach((q, i) => { if (i % 4 === 3) return; const w = (i * 0.618) % 1; this.lamps.push([q[0] + (w - 0.5) * 16, q[1] + 4.5, q[2] + 7, 1, 0.66 + 0.22 * w, 0.34 + 0.4 * w, 0.55 + 0.5 * w, 0]); }); });
       // solar farms outside the desert cities
       [['Zerindal', 2800, 0.3], ['Rashadun', 4600, 2.3], ['Sandrith', 2300, 1.2], ['Zahrium', 5200, 3.6], ['Qasmira', 4700, 5.2], ['Orbesh', 3000, 0.9]].forEach((q) => {
         const c = jordan(q[0]), p = G.cityEdge(c, q[2], q[1]);

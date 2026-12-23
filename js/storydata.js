@@ -13,7 +13,7 @@
     title: 'The Lantern War', core: CORE,
     chapters: [
       { // 1
-        name: 'First light', plane: 'f16', from: 0, weather: 'clear', level: 1, reward: 60000, par: 480,
+        name: 'First light', time: 6.4, plane: 'f16', from: 0, weather: 'clear', level: 1, reward: 60000, par: 480,
         about: 'A routine test flight over Corvessa. Fly the gates, learn the jet, and be home for breakfast.',
         bonus: [['hull', 80, 'Finish with the hull at 80% or better'], ['time', 480, 'Finish in under 8 minutes']],
         intro: [
@@ -42,7 +42,7 @@
         ]
       },
       { // 2
-        name: 'Lights out', plane: 'f16', from: 0, weather: 'clear', level: 1, reward: 90000,
+        name: 'Lights out', time: 9.5, plane: 'f16', from: 0, weather: 'clear', level: 1, reward: 90000,
         about: 'Corvessa\'s own missiles hold the city hostage. Knock out the batteries round it and reopen its sky.',
         bonus: [['hull', 60, 'Finish with the hull at 60% or better'], ['time', 600, 'Finish in under 10 minutes']],
         intro: [
@@ -63,7 +63,7 @@
         ]
       },
       { // 3
-        name: 'Below the radar', plane: 'f35', air: [-50500, 260, -4500, -0.25], weather: 'clear', level: 2, reward: 110000,
+        name: 'Below the radar', time: 17.2, plane: 'f35', air: [-50500, 260, -4500, -0.25], weather: 'clear', level: 2, reward: 110000,
         about: 'Slip through the mountains west of Brackhollow, under the radar, and photograph the relays that carry Strake\'s orders.',
         bonus: [['alerts', 0, 'Never be seen by the radar'], ['time', 420, 'Finish in under 7 minutes']], relays: [[-39300, -26500], [-38700, -34300]],
         intro: [
@@ -82,7 +82,7 @@
         outro: [{ d: 7, music: 'dark', cam: ['on', 'me', [14, 4, -18], [10, 3, -12], 42], say: [['OWEIS', 'South, past Qasmira. There is nothing on the map there. That is how I know it is him.'], ['HADDAD', 'It has to wait. Strake just turned his radars on the hospital at Northpoint.']] }]
       },
       { // 4
-        name: 'Mercy flight', plane: 'a320', from: 2, weather: 'storm', toward: 'Dunmarrow', level: 1, reward: 130000,
+        name: 'Mercy flight', time: 14, plane: 'a320', from: 2, weather: 'storm', toward: 'Dunmarrow', level: 1, reward: 130000,
         about: 'One hundred and twelve patients, one airliner, and a thunderstorm between you and safety. No weapons. Fly it gently.',
         bonus: [['soft', 2, 'Touch down softer than 400 ft/min'], ['hull', 95, 'Bring the aircraft in without damage']],
         intro: [
@@ -98,7 +98,7 @@
           { d: 7, music: 'sad', look: 'warm', cam: ['on', 'me', [38, 9, -44], [28, 6, -34], 42], say: [['NARR', 'They walked down the steps one by one. A small girl stopped to salute the aeroplane.'], ['ROOK', 'All right. Now I am angry.']] }]
       },
       { // 5
-        name: 'Iron sea', plane: 'f35', from: 7, weather: 'rain', level: 2, reward: 160000,
+        name: 'Iron sea', time: 10.5, plane: 'f35', from: 7, weather: 'rain', level: 2, reward: 160000,
         about: 'A submarine carries LANTERN\'s signal out to sea. Launch from the carrier, wait for it to rise, and sink it.',
         bonus: [['bombs', 6, 'Use 6 bombs or fewer'], ['time', 420, 'Finish in under 7 minutes']],
         intro: [
@@ -114,7 +114,7 @@
         outro: [{ d: 7, music: 'dark', look: 'glitch', cam: ['pan', [CV.x - 260, 22, CV.z + 300], [CV.x - 200, 34, CV.z + 220], [CV.x, 24, CV.z], [CV.x, 24, CV.z], 44], ev: [[0, 'glitch', 0.6]], say: [['STRAKE', 'You sink a boat and call it a victory. Come and find me over the sand. Come alone.'], ['ROOK', 'That is a trap.'], ['HADDAD', 'Of course it is. Take the Typhoon.']] }]
       },
       { // 6
-        name: 'The teacher', plane: 'typhoon', air: [-25500, 900, 35500, 1.5], weather: 'clear', level: 3, reward: 190000,
+        name: 'The teacher', time: 16.6, plane: 'typhoon', air: [-25500, 900, 35500, 1.5], weather: 'clear', level: 3, reward: 190000,
         about: 'Strake is in the air over the desert in a black Su-57. Stay behind him until Dr. Oweis has read his codes.',
         bonus: [['hull', 60, 'Finish with the hull at 60% or better'], ['time', 420, 'Finish in under 7 minutes']],
         intro: [
@@ -130,7 +130,7 @@
         outro: [{ d: 7, music: 'tense', look: 'feed', cam: ['orbit', () => [CORE.x, 90, CORE.z], 760, 240, 0.3, 1, 46], say: [['OWEIS', 'There. The Core. I drew it as a lighthouse. He has made it a fortress.'], ['HADDAD', 'Then we take away its walls first. Zahrium guards the way in.']] }]
       },
       { // 7
-        name: 'Heavy weather', plane: 'b1', from: 5, weather: 'rain', toward: 'Zahrium', level: 3, reward: 240000,
+        name: 'Heavy weather', time: 12.5, plane: 'b1', from: 5, weather: 'rain', toward: 'Zahrium', level: 3, reward: 240000,
         about: 'Four batteries round Zahrium cover the road to the Core. Take the B-1B in low and break them all in one flight.',
         bonus: [['hull', 40, 'Finish with the hull at 40% or better'], ['time', 720, 'Finish in under 12 minutes']],
         intro: [
@@ -146,7 +146,7 @@
         outro: [{ d: 8, music: 'sad', look: 'warm', cam: ['on', 'me', [44, 10, 40], [30, 7, 28], 42], say: [['HADDAD', 'They found him. Broken leg, terrible mood. He says you flew it like a bus.'], ['NARR', 'There was one flight left to make.']] }]
       },
       { // 8
-        name: 'The last lantern', plane: 'f22', from: 4, weather: 'storm', toward: 'Qasmira', level: 4, reward: 500000, prize: 'su57',
+        name: 'The last lantern', time: 17.3, plane: 'f22', from: 4, weather: 'storm', toward: 'Qasmira', level: 4, reward: 500000, prize: 'su57',
         about: 'The Core stands in the desert behind its shield. Cut its three power stations, then put out the light.',
         bonus: [['hull', 40, 'Finish with the hull at 40% or better'], ['time', 600, 'Finish in under 10 minutes']],
         intro: [

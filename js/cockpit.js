@@ -160,13 +160,13 @@
     void main(){
       vec3 n = normalize(vN), v = normalize(vV); if (dot(n, v) < 0.0) n = -n;
       float f = pow(1.0 - dot(n, v), 3.0), sd = max(dot(-v, sunV), 0.0);
-      float glint = pow(max(dot(reflect(-v, n), sunV), 0.0), 90.0), glare = pow(sd, 14.0);
-      float s = (scr(vP.xz * 23.0) + scr(vP.zy * 31.0 + 4.0)) * pow(sd, 5.0);
-      vec3 c = mix(tint, vec3(0.86, 0.93, 1.0), clamp(f * 0.7 + glare * 0.5, 0.0, 1.0)) + glint * 1.4 + s * 0.4;
+      float glint = pow(max(dot(reflect(-v, n), sunV), 0.0), 90.0), glare = pow(sd, 14.0); vec4 key = uWx[${G.WX.S0 + 4}]; vec3 amb = uWx[${G.WX.S0 + 3}].rgb; float see = key.w * min(1.0, dot(key.rgb, vec3(0.4))); glint *= see; glare *= see; // no glare when a cloud hides the sun
+      float s = (scr(vP.xz * 23.0) + scr(vP.zy * 31.0 + 4.0)) * pow(sd, 5.0) * see;
+      vec3 c = mix(tint * amb, mix(vec3(0.86, 0.93, 1.0) * amb, key.rgb, glare), clamp(f * 0.7 + glare * 0.5, 0.0, 1.0)) + key.rgb * (glint * 1.4 + s * 0.4);
       float a = haze + f * 0.3 + glare * 0.1 + glint * 0.6 + s * 0.35;
-      if (wet.x > 0.01) { vec2 q = abs(vP.x) > 0.3 ? vec2(vP.y, vP.z) : vec2(vP.x, vP.z - vP.y); float b = beads(q * 34.0, 0.0) + beads(q * 61.0 + 9.0, 5.0) * 0.7; c = mix(c, vec3(0.62, 0.68, 0.74), min(1.0, b)); a += b * 0.32 + wet.x * 0.03; }
+      if (wet.x > 0.01) { vec2 q = abs(vP.x) > 0.3 ? vec2(vP.y, vP.z) : vec2(vP.x, vP.z - vP.y); float b = beads(q * 34.0, 0.0) + beads(q * 61.0 + 9.0, 5.0) * 0.7; c = mix(c, vec3(0.62, 0.68, 0.74) * amb, min(1.0, b)); a += b * 0.32 + wet.x * 0.03; }
       gl_FragColor = vec4(c, clamp(a, 0.0, 0.85)); }`;
-  const insideGlass = (tint, haze) => new T.ShaderMaterial({ uniforms: { tint: { value: tint.clone().lerp(new T.Color(0x9fc6e6), 0.5) }, sunV: { value: new V3(0, 1, 0) }, haze: { value: haze }, wet: G.WX.glass }, vertexShader: GVS, fragmentShader: GFS, transparent: true, depthWrite: false, side: T.DoubleSide });
+  const insideGlass = (tint, haze) => new T.ShaderMaterial({ uniforms: { tint: { value: tint.clone().lerp(new T.Color(0x9fc6e6), 0.5) }, sunV: { value: new V3(0, 1, 0) }, haze: { value: haze }, wet: G.WX.glass, uWx: G.WX.u }, vertexShader: GVS, fragmentShader: GFS, transparent: true, depthWrite: false, side: T.DoubleSide });
 
   // ---------- building one
   K.addCockpit = function (model, s) {
