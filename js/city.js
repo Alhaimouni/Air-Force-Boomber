@@ -366,7 +366,7 @@
     gb.add(new T.BoxGeometry(7, 4.5, 0.6), 15, 11.5, 9, 1, 1, 1, g2, -0.3, 0.6, 0);
     gb.box(-14, 0.5, -8, 5, 3.4, 9, g1);
     const b = world.addBuilding(gb, x, 0, z, { name: 'SAM site', kind: 'sam', hp: 1.3, value: 60000 });
-    const site = { x, z, y: 9, alive: true, cool: 6 + Math.random() * 6, b, city: city || 'New York' };
+    const site = { x, z, y: 9, alive: true, cool: 6 + Math.random() * 6, b, city: city || G.CITIES[0].name };
     b.sam = site; world.sams.push(site);
   }
 
@@ -469,7 +469,7 @@
     frame(gb) {
       const gold = C(0xc9a94a), f = fc(2.5, 3.5, 4);
       gb.box(-42, 0, 0, 12, 150, 18, gold, f); gb.box(42, 0, 0, 12, 150, 18, gold, f); gb.box(0, 138, 0, 96, 12, 18, gold, f); gb.box(0, 0, 0, 96, 6, 22, C(0xb8b0a0));
-      return { name: 'Dubai Frame', mult: 10, fill: 0.25, hp: 2.5 };
+      return { name: 'Zahrium Frame', mult: 10, fill: 0.25, hp: 2.5 };
     },
     gherkin(gb) {
       const col = C(0x3f6b7c), f = fc(2.4, 3.8, 2), rad = (y) => 27 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.12 + 0.88 * y / 182))), 0.6) + 1.5;
@@ -486,7 +486,7 @@
       const col = C(0xd8c8a0);
       gb.prism(GB.ngon(0, 0, 8, 8, 16), 0, 150, col, fc(1.6, 150, 4), { top: 0.85 }); gb.cyl(0, 0, 0, 16, 10, 16, col, fc(3, 5, 3));
       gb.cyl(0, 150, 0, 12, 14, 16, C(0x8f7a55), fc(2, 7, 3), { capCol: col }); gb.cyl(0, 164, 0, 4, 10, 10, col); antenna(gb, 0, 174, 0, 14);
-      return { name: 'Cairo Tower', mult: 10, hp: 2.5, ch: 165 };
+      return { name: 'Qasmira Tower', mult: 10, hp: 2.5, ch: 165 };
     },
     gpyr(gb, w, d, h) {
       const s = w; gb.prism(GB.rect(0, 0, s, s), 0, s * 0.62, C(0xc8ae78), null, { top: 0.01 });
@@ -600,7 +600,7 @@
       gb.box(-62, 13, -18, 60, 4, 30, col, fc(5, 4, 4)); gb.cyl(-14, 13, 44, 9, 2.5, 20, col, null, { capCol: dk });
       [[-118, 0, 3, 150], [118, 0, 3, 150], [0, -80, 236, 3], [0, 80, 236, 3]].forEach((q) => gb.box(q[0], 12, q[1], q[2], 5, q[3], col));
       [[-118, -80], [118, -80], [118, 80], [-118, 80], [0, -80]].forEach((q) => gb.box(q[0], 12, q[1], 9, 9, 9, col));
-      return { name: 'Amman Citadel', value: 250000, hp: 4, fill: 0.12, ch: 30 };
+      return { name: 'Rashadun Citadel', value: 250000, hp: 4, fill: 0.12, ch: 30 };
     },
     romanTheatre(gb) {
       const col = C(0xe0d2b4), dk = C(0xc4b594);
@@ -639,7 +639,7 @@
       gb.prism(GB.ngon(-14, -6, 19, 13, 28), 14, 150, gl, f, { capCol: C(0x8f9aa0) });
       gb.prism(GB.ngon(-14, -6, 19, 13, 28), 150, 188, gl, f, { top: 0.3, cx: -26, cz: -6, capCol: C(0x8f9aa0) });
       gb.box(30, 14, 18, 26, 96, 24, C(0x3f6b7c), fc(2.4, 3.7, 2), C(0x6a7078)); gb.box(30, 110, 18, 12, 6, 12, C(0x8a8c8e));
-      return { name: 'Amman Rotana Tower', ch: 188, mult: 3, fill: 0.3 };
+      return { name: 'Rashadun Rotana Tower', ch: 188, mult: 3, fill: 0.3 };
     },
     abdali(gb) { // Abdali Boulevard: glass towers over a shopping street
       gb.box(0, 0, 0, 120, 10, 30, C(0xe6dcc6), fc(4, 5, 2), C(0x9fb8c6));
@@ -713,24 +713,24 @@
       for (let i = 0; i < 24; i++) { const a0 = i / 24 * 6.2832; gb.box(Math.cos(a0) * 44, 7.5, 60 + Math.sin(a0) * 36, 11, 0.9, 1.4, col, null, null, -a0 + Math.PI / 2); }
       gb.box(0, 0, -60, 9, 0.4, 170, pv); columnRow(gb, -6, 20, -6, -140, 22, 7.5, col); columnRow(gb, 6, 20, 6, -140, 22, 7.5, col);
       gb.box(-46, 0, -70, 46, 5, 30, col); columnRow(gb, -64, -82, -28, -82, 6, 14, col); columnRow(gb, -64, -58, -28, -58, 3, 14, col); gb.box(-46, 19, -82, 40, 1.6, 2.2, col);
-      return { name: 'Jerash Roman City', value: 400000, hp: 6, fill: 0.1, ch: 16 };
+      return { name: 'Taromere Roman City', value: 400000, hp: 6, fill: 0.1, ch: 16 };
     },
-    jerashTheatre(gb) { theatre(gb, C(0xe0cfa8), C(0xc8b68e), 14, 10); return { name: 'Jerash South Theatre', value: 200000, hp: 4, fill: 0.25, ch: 26 }; },
+    jerashTheatre(gb) { theatre(gb, C(0xe0cfa8), C(0xc8b68e), 14, 10); return { name: 'Taromere South Theatre', value: 200000, hp: 4, fill: 0.25, ch: 26 }; },
     treasury(gb) { // Al-Khazneh, carved into a rose sandstone cliff
       const ro = C(0xc27a5c), dk = C(0x9a5540), lt = C(0xdba080);
       cliff(gb, 130, 70, 78, ro, dk); nabFacade(gb, 0, 35, 26, 40, lt, C(0x3a2018), true);
-      return { name: 'Petra Treasury (Al-Khazneh)', value: 900000, hp: 30, fill: 0.7, ch: 78 };
+      return { name: 'Sandrith Treasury (Al-Khazneh)', value: 900000, hp: 30, fill: 0.7, ch: 78 };
     },
     monastery(gb) { // Ad Deir, the largest façade in Petra
       const ro = C(0xcc8a62), dk = C(0xa0603f), lt = C(0xe0aa84);
       cliff(gb, 150, 80, 70, ro, dk); nabFacade(gb, 0, 40, 46, 47, lt, C(0x3a2018), true);
-      return { name: 'Petra Monastery (Ad Deir)', value: 900000, hp: 30, fill: 0.7, ch: 70 };
+      return { name: 'Sandrith Monastery (Ad Deir)', value: 900000, hp: 30, fill: 0.7, ch: 70 };
     },
     royalTombs(gb) {
       const ro = C(0xbf7458), dk = C(0x96523e), lt = C(0xd6997a);
       cliff(gb, 260, 70, 62, ro, dk);
       [[-90, 30, 34], [-30, 24, 28], [28, 34, 44], [92, 24, 30]].forEach((q) => nabFacade(gb, q[0], 35, q[1], q[2], lt, C(0x3a2018), q[2] > 40));
-      return { name: 'Petra Royal Tombs', value: 600000, hp: 30, fill: 0.7, ch: 62 };
+      return { name: 'Sandrith Royal Tombs', value: 600000, hp: 30, fill: 0.7, ch: 62 };
     },
     siq(gb) { // the narrow gorge that leads to the Treasury
       const ro = C(0xb86e52), dk = C(0x8e4e3a);
@@ -740,7 +740,7 @@
       }
       return { name: 'The Siq', value: 300000, hp: 40, fill: 0.6, ch: 70 };
     },
-    petraTheatre(gb) { theatre(gb, C(0xc98562), C(0xa6644a), 16, 11); return { name: 'Petra Theatre', value: 300000, hp: 20, fill: 0.3, ch: 30 }; },
+    petraTheatre(gb) { theatre(gb, C(0xc98562), C(0xa6644a), 16, 11); return { name: 'Sandrith Theatre', value: 300000, hp: 20, fill: 0.3, ch: 30 }; },
     deadSeaResort(gb) {
       const st = C(0xf0e8d6);
       gb.box(0, 0, 0, 120, 22, 22, st, fc(3.4, 3.4, 3), C(0xc9bfa8)); gb.box(-50, 0, 30, 22, 14, 60, st, fc(3.4, 3.4, 3), C(0xc9bfa8)); gb.box(50, 0, 30, 22, 14, 60, st, fc(3.4, 3.4, 3), C(0xc9bfa8));
@@ -829,26 +829,26 @@
   }
 
   const LANDMARKS = {
-    London: [{ gx: 0, gz: 0, t: 'shard' }, { gx: 2, gz: -1, t: 'gherkin' }, { gx: -3, gz: 1, t: 'clock', name: 'Big Ben' }, { gx: -2, gz: 3, t: 'ferris', name: 'London Eye' },
+    Brackhollow: [{ gx: 0, gz: 0, t: 'shard' }, { gx: 2, gz: -1, t: 'gherkin' }, { gx: -3, gz: 1, t: 'clock', name: 'Big Ben' }, { gx: -2, gz: 3, t: 'ferris', name: 'Brackhollow Eye' },
       { gx: 4, gz: 2, t: 'towerBridge' }, { gx: -5, gz: -3, t: 'tvtower', name: 'BT Tower' }, { gx: -10, gz: -6, t: 'stadium', s: 2, name: 'Wembley Stadium' }, { gx: 6, gz: 7, t: 'power', s: 2, name: 'Battersea Power Station' }],
-    Paris: [{ gx: -2, gz: 1, t: 'eiffel' }, { gx: -6, gz: -2, t: 'triomphe' }, { gx: 3, gz: 0, t: 'louvre' }, { gx: 0, gz: 0, t: 'arch', name: 'Grande Arche' }, { gx: 5, gz: -5, t: 'stadium', s: 2, name: 'Stade de France' }],
-    Dubai: [{ gx: 0, gz: 0, t: 'burj' }, { gx: -7, gz: 4, t: 'frame' }, { gx: 3, gz: -2, t: 'twin', name: 'Emirates Towers' }, { gx: -3, gz: -5, t: 'needle', name: 'Dubai Creek Tower' }, { gx: 6, gz: 5, t: 'globe', name: 'Museum Sphere' }],
-    Cairo: [{ gx: -1, gz: 0, t: 'cairoTower' }, { gx: 4, gz: 3, t: 'stadium', s: 2, name: 'Cairo Stadium' }, { gx: -5, gz: -4, t: 'obelisk', name: 'Obelisk' }],
-    Amman: [{ gx: -1, gz: -3, t: 'citadel', s: 2 }, { gx: 1, gz: 0, t: 'romanTheatre', s: 2 }, { gx: -1, gz: 1, t: 'husseinMosque' }, { gx: 4, gz: -2, t: 'flagpole' }, { gx: 4, gz: 3, t: 'abuDarwish' },
+    Velmaris: [{ gx: -2, gz: 1, t: 'eiffel' }, { gx: -6, gz: -2, t: 'triomphe' }, { gx: 3, gz: 0, t: 'louvre' }, { gx: 0, gz: 0, t: 'arch', name: 'Grande Arche' }, { gx: 5, gz: -5, t: 'stadium', s: 2, name: 'Stade de France' }],
+    Zahrium: [{ gx: 0, gz: 0, t: 'burj' }, { gx: -7, gz: 4, t: 'frame' }, { gx: 3, gz: -2, t: 'twin', name: 'Emirates Towers' }, { gx: -3, gz: -5, t: 'needle', name: 'Zahrium Creek Tower' }, { gx: 6, gz: 5, t: 'globe', name: 'Museum Sphere' }],
+    Qasmira: [{ gx: -1, gz: 0, t: 'cairoTower' }, { gx: 4, gz: 3, t: 'stadium', s: 2, name: 'Qasmira Stadium' }, { gx: -5, gz: -4, t: 'obelisk', name: 'Obelisk' }],
+    Rashadun: [{ gx: -1, gz: -3, t: 'citadel', s: 2 }, { gx: 1, gz: 0, t: 'romanTheatre', s: 2 }, { gx: -1, gz: 1, t: 'husseinMosque' }, { gx: 4, gz: -2, t: 'flagpole' }, { gx: 4, gz: 3, t: 'abuDarwish' },
       { gx: -4, gz: -2, t: 'kingAbdullah' }, { gx: -6, gz: -1, t: 'rotana' }, { gx: -6, gz: 0, t: 'abdali' }, { gx: -7, gz: -1, t: 'abdali', name: 'Abdali Gateway' }, { gx: -8, gz: 2, t: 'leRoyal' },
-      { gx: -10, gz: -3, t: 'jordanGate' }, { gx: -9, gz: 5, t: 'abdounBridge', s: 2 }, { gx: -6, gz: -8, t: 'stadium', s: 2, name: 'Amman International Stadium' }, { gx: -9, gz: -7, t: 'clock', name: 'University of Jordan Clock Tower' },
+      { gx: -10, gz: -3, t: 'jordanGate' }, { gx: -9, gz: 5, t: 'abdounBridge', s: 2 }, { gx: -6, gz: -8, t: 'stadium', s: 2, name: 'Rashadun International Stadium' }, { gx: -9, gz: -7, t: 'clock', name: 'University of Jordan Clock Tower' },
       { gx: 2, gz: -6, t: 'mosque', name: 'King Hussein Mosque' }, { gx: 7, gz: 5, t: 'tvtower', name: 'Jordan TV Tower' }],
-    Zarqa: [{ gx: 5, gz: -4, t: 'refinery', s: 2 }, { gx: -5, gz: 4, t: 'power', s: 2, name: 'Hussein Thermal Power Station' }, { gx: 0, gz: 0, t: 'mosque', name: 'Zarqa Grand Mosque' }, { gx: -3, gz: -3, t: 'stadium', s: 2, name: 'Prince Mohammed Stadium' }],
-    Irbid: [{ gx: 0, gz: 0, t: 'clock', name: 'Irbid Clock Tower' }, { gx: 3, gz: 2, t: 'campus', s: 2 }, { gx: -4, gz: -3, t: 'stadium', s: 2, name: 'Al-Hassan Stadium' }, { gx: -2, gz: 3, t: 'mosque', name: 'Irbid Grand Mosque' }, { gx: 2, gz: -3, t: 'leRoyal', name: 'Irbid Municipality Tower' }],
-    Madaba: [{ gx: 0, gz: 0, t: 'cathedral', name: 'St George Church of the Map' }],
-    Petra: [{ gx: 0, gz: 0, t: 'husseinMosque', name: 'Wadi Musa Mosque' }]
+    Zerindal: [{ gx: 5, gz: -4, t: 'refinery', s: 2 }, { gx: -5, gz: 4, t: 'power', s: 2, name: 'Hussein Thermal Power Station' }, { gx: 0, gz: 0, t: 'mosque', name: 'Zerindal Grand Mosque' }, { gx: -3, gz: -3, t: 'stadium', s: 2, name: 'Prince Mohammed Stadium' }],
+    Orbesh: [{ gx: 0, gz: 0, t: 'clock', name: 'Orbesh Clock Tower' }, { gx: 3, gz: 2, t: 'campus', s: 2 }, { gx: -4, gz: -3, t: 'stadium', s: 2, name: 'Al-Hassan Stadium' }, { gx: -2, gz: 3, t: 'mosque', name: 'Orbesh Grand Mosque' }, { gx: 2, gz: -3, t: 'leRoyal', name: 'Orbesh Municipality Tower' }],
+    Halvane: [{ gx: 0, gz: 0, t: 'cathedral', name: 'St George Church of the Map' }],
+    Sandrith: [{ gx: 0, gz: 0, t: 'husseinMosque', name: 'Sandrith Mosque' }]
   };
   const EXTRAS = {
-    Jerash: [{ t: 'hadrianArch', dx: -1250, dz: 420 }, { t: 'ovalForum', dx: -1250, dz: 60 }, { t: 'jerashTheatre', dx: -1400, dz: 150 }],
-    Petra: [{ t: 'siq', dx: -1500, dz: 0 }, { t: 'treasury', dx: -1960, dz: -60 }, { t: 'petraTheatre', dx: -2250, dz: 150 }, { t: 'royalTombs', dx: -2500, dz: -260 }, { t: 'monastery', dx: -3300, dz: -900 }],
-    Madaba: [{ t: 'deadSeaResort', dx: -2900, dz: -500 }, { t: 'deadSeaResort', dx: -2800, dz: -2600, name: 'Dead Sea Spa Hotel' }],
-    Dubai: [{ t: 'sail', dx: 4350, dz: 700 }],
-    Cairo: [{ t: 'gpyr', dx: -2900, dz: 3000, size: 230 }, { t: 'gpyr', dx: -3260, dz: 3360, size: 215 }, { t: 'gpyr', dx: -3520, dz: 3640, size: 105 }]
+    Taromere: [{ t: 'hadrianArch', dx: -1250, dz: 420 }, { t: 'ovalForum', dx: -1250, dz: 60 }, { t: 'jerashTheatre', dx: -1400, dz: 150 }],
+    Sandrith: [{ t: 'siq', dx: -1500, dz: 0 }, { t: 'treasury', dx: -1960, dz: -60 }, { t: 'petraTheatre', dx: -2250, dz: 150 }, { t: 'royalTombs', dx: -2500, dz: -260 }, { t: 'monastery', dx: -3300, dz: -900 }],
+    Halvane: [{ t: 'deadSeaResort', dx: -2900, dz: -500 }, { t: 'deadSeaResort', dx: -2800, dz: -2600, name: 'Dead Sea Spa Hotel' }],
+    Zahrium: [{ t: 'sail', dx: 4350, dz: 700 }],
+    Qasmira: [{ t: 'gpyr', dx: -2900, dz: 3000, size: 230 }, { t: 'gpyr', dx: -3260, dz: 3360, size: 215 }, { t: 'gpyr', dx: -3520, dz: 3640, size: 105 }]
   };
 
   function buildCityGeneric(world, c) {
