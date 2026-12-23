@@ -160,7 +160,7 @@
     resize();
     sun.castShadow = !!E.shadows;
     g.fogBase = 0.000042 * clamp(46 / E.view, 0.6, 1.7);
-    if (g.world) { g.world.cullDist = E.view * 1000; if (g.world.seaU) g.world.seaU.amp.value = E.sea ? 1 : 0; }
+    if (g.world) { g.world.cullDist = E.view * 1000; if (g.world.seaU) g.world.seaU.amp.value = E.sea ? 1 : 0; g.world.setDetail(E.view, E.fx); }
     if (G.fx) G.fx.quality = E.fx;
     $('fps').classList.toggle('hidden', !gfx.showFps);
   }
@@ -1178,7 +1178,7 @@
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
   const elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
-    const cp = g.model && g.model.userData.cockpit;
+    const cp = g.model && g.model.userData.cockpit; g.world.view(camera);
     if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
     if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
