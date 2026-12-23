@@ -325,6 +325,40 @@
       m.userData.engines = eng; m.userData.flames = [];
       return { m, gear: { nz: -33.5, mz: -5.5, tr: 4.0, r: 0.62, twin: true, main: 'in', nose: 'fwd', noseXs: [-1.0, 1.0], mainZs: [0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0], door: b } };
     },
+    beluga(s) {
+      // BelugaXL: an A330 wing and lower fuselage under a hold 8.8 m wide. One unbroken skin runs from the beak over the windshield into the forehead;
+      // the windshield and the painted smile are a single dark band. Stations are metres behind the nose (Z turns them into model z).
+      const { m, core } = begin(), O = -28.2, Z = (d) => d + O, art = belugaArt(), wh = paint(0xf3f5f7, 0.3), wm = paint(0xc3c9ce, 0.4), blue = paint(0x1b2b86, 0.32), hot = std(0x6a6e73, 0.8, 0.4), ink = std(0x07090d, 0.1, 0.22);
+      [wh, blue, ink].forEach((q) => { q.userData.noPaint = true; });
+      const wy = -1.5, di = 0.095, wyAt = (x) => wy + x * di, le = (x) => -7.8 + (x - 2.6) * 0.62, te = (x) => (x < 9.6 ? 3.2 + (x - 2.6) * 0.043 : 3.5 + (x - 9.6) * 0.383);
+      const hull = skin([[0, 0.04, -1.64, -1.76, -1.7, 2, 2], [0.12, 0.42, -1.36, -2.02, -1.7, 2, 2], [0.45, 0.88, -1.18, -2.24, -1.7, 2, 2], [1.0, 1.32, -1.0, -2.42, -1.68, 2, 2], [1.7, 1.72, -0.72, -2.56, -1.6, 2, 2], [2.4, 2.06, -0.22, -2.66, -1.4, 2, 2], [3.1, 2.34, 0.48, -2.73, -1.1, 2, 2], [4.0, 2.64, 1.55, -2.78, -0.65, 2, 2], [5.2, 2.98, 2.98, -2.82, 0.05, 2, 2], [6.9, 3.4, 4.8, -2.82, 1.1, 2, 1.95], [8.8, 3.82, 6.38, -2.82, 2.1, 2, 1.88], [10.9, 4.17, 7.45, -2.82, 3.0, 2, 1.82], [13.4, 4.36, 7.94, -2.82, 3.5, 2, 1.8], [16, 4.4, 8.0, -2.82, 3.6, 2, 1.8],
+        [39, 4.4, 8.0, -2.82, 3.6, 2, 1.8], [43.4, 4.2, 7.75, -2.62, 3.6, 2, 1.8], [48, 3.6, 7.2, -1.8, 3.6, 2, 1.85], [52, 2.85, 6.45, -0.8, 3.4, 2, 1.9], [56, 1.95, 5.4, 0.35, 3.0, 2, 2], [59, 1.05, 4.15, 1.25, 2.65, 2, 2], [60.8, 0.35, 3.1, 1.85, 2.45, 2, 2]].map((r) => [Z(r[0])].concat(r.slice(1))), art.hull, { unit: true, seg: K.full ? 96 : 28 });
+      { const P = hull.geometry.attributes.position, U = hull.geometry.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, (P.getZ(i) - O) / 64, (P.getY(i) + 3) / 11.2); } core.add(hull);       // the paint is drawn as a side view
+      const pts = (T0) => (z) => { const d = z - O; let i = 0; while (i < T0.length - 2 && T0[i + 1][0] < d) i++; const a = T0[i], b = T0[i + 1], t = G.smoothstep(0, 1, G.clamp((d - a[0]) / (b[0] - a[0]), 0, 1)), l = G.clamp((d - a[0]) / (b[0] - a[0]), 0, 1), k = l * 0.65 + t * 0.35; return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
+      const smile = pts([[1.3, -0.92, 0.1], [2.2, -1.12, 0.1], [3.4, -1.2, 0.1], [4.6, -1.2, -0.12], [6.0, -1.14, -0.32], [7.6, -0.92, -0.34], [9.0, -0.52, -0.1], [10.3, 0.0, 0.3], [11.3, 0.38, 0.58], [12.0, 0.52, 0.66], [12.6, 0.5, 0.54]]);
+      core.add(K.band(hull, Z(1.15), Z(12.6), smile, ink, { nz: K.full ? 220 : 40, lift: 0.016 }));
+      const glass = pts([[1.3, -0.8, 0.0], [2.2, -0.98, 0.0], [3.2, -1.02, -0.02], [4.0, -0.98, -0.12], [4.7, -0.86, -0.34], [5.05, -0.66, -0.6]]);
+      core.add(K.band(hull, Z(1.25), Z(5.05), glass, art.glass, { nz: K.full ? 150 : 24, na: 26, lift: 0.026 }));                                                                                            // one curved pane, no steps between the windows
+      core.add(K.side(hull, Z(15.0), 1.75, 2.1, 1.5, art.eye, { face: true })); core.add(K.side(hull, Z(32.4), 3.3, 14.2, 8.4, art.xl, { lift: 0.02 }));
+      core.add(K.side(hull, Z(23.4), 3.55, 11.4, 2.85, art.airbus, { lift: 0.034, order: 2 })); core.add(K.side(hull, Z(33.7), 3.35, 8.8, 2.2, art.beluga, { lift: 0.034, order: 2 })); core.add(K.side(hull, Z(42.0), 1.0, 1.9, 0.48, art.reg));
+      const W = [[2.6, -7.8], [29.2, 8.7], [29.2, 11.0], [9.6, 3.5], [2.6, 3.2]], pl = PL(0, wy, 0, di);
+      ctl(m, 1, W, 1.35, wm, [{ e: 2, c: 1.45, taper: 0.4, segs: [[0.02, 0.3, 'ail', 0.4], [0.33, 0.97, 'flap', 0.6]] }, { e: 3, c: 1.9, segs: [[0.08, 0.96, 'flap', 0.6]] }, LE(0.85, [[0.1, 0.24, 'slat', 0.4], [0.3, 0.52, 'slat', 0.4], [0.54, 0.76, 'slat', 0.4], [0.78, 0.97, 'slat', 0.4]], 0.4)], pl, true, { plates: [[15.5, 3.6, 9, 1.3, 0.37, 0, 'spoilr']] });
+      m.add(skin([[-10.6, 0.9, -1.6, -2.7], [-7.4, 2.9, -0.7, -3.05], [-1, 3.3, -0.4, -3.2], [4.4, 3.2, -0.5, -3.15], [7.6, 2.4, -1.1, -2.98], [10.4, 0.6, -2.0, -2.74]], wh, { n: 2.5, seg: 40 }));                                     // belly fairing
+      { const w = new T.Mesh(K.fin([[8.6, -0.05], [10.0, 0.7], [11.5, 2.05], [12.3, 2.05], [11.3, 0.7], [11.05, -0.05]], 0.13, blue).geometry, blue); w.rotation.z = -0.42; both(m, at(w, 29.16, wyAt(29.16), 0)); }                                      // canted winglets
+      [5.6, 12.4, 16.8, 21.4].forEach((x) => both(m, at(skin([[-2.6, 0.04, 0.22, 0.06], [-1.0, 0.26, 0.28, -0.38], [1.1, 0.25, 0.22, -0.42], [2.7, 0.04, -0.04, -0.12]], wm, { seg: 14 }), x, wyAt(x) - 0.22, te(x) - 0.8)));              // flap-track fairings
+      const ex = 9.37, ey = wyAt(ex) - 2.0, ez = le(ex) - 0.9, eg = at(new T.Group(), ex, ey, ez);
+      const nac = duct([[-3.5, 1.24, 1.24, -1.24, 0], [-3.15, 1.42, 1.42, -1.44, 0], [-1.6, 1.54, 1.54, -1.58, 0], [0.6, 1.46, 1.46, -1.48, 0], [2.3, 1.16, 1.16, -1.16, 0], [3.3, 0.86, 0.86, -0.86, 0]], wh, { n: 2, depth: 1.0, fan: true, wall: 0.1, open: 'a', seg: 44 }); eg.add(nac);
+      eg.add(patch(nac.userData.out, -3.49, -3.22, 0, 360, M.lip, { lift: 0.012, na: 48, nz: 3 })); eg.add(fus([[2.4, 1.0], [3.3, 0.8], [3.25, 0.6]], 1, 1, hot, 26)); eg.add(fus([[2.9, 0.5], [3.4, 0.42], [4.3, 0.04]], 1, 1, M.nozzle, 18));
+      eg.add(K.fin([[-1.9, 1.35], [1.1, 2.2], [6.4, 2.1], [2.8, 0.7]], 0.46, wh)); both(m, eg);
+      const ty = 1.95, td = 0.09, tx = 9.6; ctl(m, 1, [[0.6, Z(51.6)], [tx, Z(58.8)], [tx, Z(61.6)], [0.6, Z(58.0)]], 0.66, wm, [TE(1.05, [[0.22, 0.95, 'elevTE', 0.4]], 0.3)], PL(0, ty, 0, td), true);
+      both(m, at(K.fin([[Z(59.3), -1.0], [Z(59.5), 0.4], [Z(60.6), 3.7], [Z(62.6), 3.7], [Z(63.1), -1.0]], 0.26, wh), tx, ty + tx * td, 0));                                                                                      // auxiliary fins
+      { const v = K.fin([[Z(45.4), 0.7], [Z(47), -0.25], [Z(53), 0.35], [Z(53.6), 1.6]], 0.14, wh); v.rotation.z = 0.35; both(m, at(v, 1.35, -1.75, 0)); }                                                                         // ventral fins
+      const Fp = [[Z(50.6), 6.3], [Z(59.5), 14.0], [Z(62.2), 14.0], [Z(57.9), 4.3]], fl = PL(0, 0, 0); ctl(m, 0, Fp, 0.95, art.fin, [{ e: 2, c: 1.7, taper: 0.25, segs: [[0.05, 0.82, 'rud', 0.4]] }], fl, false);
+      m.add(K.fin([[Z(46.6), 7.1], [Z(53.6), 8.92], [Z(55.5), 8.9], [Z(56), 5.0], [Z(47.2), 6.6]], 0.5, art.fin));                                                                                                                  // dorsal fillet
+      if (K.full) [1, -1].forEach((sd) => { const a = at(new T.Group(), sd * (tx + 0.15), ty + tx * td + 1.3, Z(61.2)); [1, -1].forEach((q) => { const p = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), art.xlS); p.rotation.y = q * Math.PI / 2; p.position.x = q * 0.15 - sd * 0.15; p.userData.noCast = true; a.add(p); }); m.add(a); });
+      m.userData.engines = [[ex, ey, ez + 4.0], [-ex, ey, ez + 4.0]]; m.userData.flames = [];
+      return { m, gear: { nz: Z(7.9), mz: 1.6, tr: 5.34, r: 0.68, nr: 0.52, twin: true, main: 'in', nose: 'fwd', bogie: true, door: wh } };
+    },
     a320(s, opt) {
       const { m, core } = begin(), liveries = ['#1c4fa0', '#c0262c', '#e98a15', '#16806a', '#5a2d82'], col = liveries[(opt && opt.livery) || 0];
       const fm = new T.MeshStandardMaterial({ map: airlinerTex(col), metalness: 0.08, roughness: 0.32, side: T.DoubleSide }), wm = paint(0xc6cbd0, 0.4), tm = paint(new T.Color(col).getHex(), 0.34), wh = paint(0xeef0f2, 0.34); fm.userData.noPaint = tm.userData.noPaint = true;
@@ -344,6 +378,36 @@
       return { m, gear: { nz: -12.6, mz: 1.6, tr: 3.75, r: 0.58, twin: true, main: 'in', nose: 'fwd', door: wh } };
     }
   };
+
+  // BelugaXL artwork: the hull as a side view (64 x 11.2 m), the fin in metres, and the lettering, whale eyes and glass
+  let belugaC = null;
+  function belugaArt() {
+    if (belugaC) return belugaC;
+    const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d'); }, tex = (x) => { const t = new T.CanvasTexture(x.canvas); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+    const mat = (x, o) => { const q = new T.MeshStandardMaterial(Object.assign({ map: tex(x), metalness: 0.06, roughness: 0.3, side: T.DoubleSide }, o)); q.userData.noPaint = true; return q; }, dec = (x) => { const q = mat(x, { transparent: true, depthWrite: false }); q.userData.decal = true; return q; };
+    const BLUE = '#1b2b86', WHITE = '#f3f5f7', front = (y) => 43.2 + 0.975 * (y + 2.8), aft = (y) => 47.1 + 1.27 * (y + 2.8);
+    // hull
+    const h = mk(4096, 1024), X = (d) => d * 64, Y = (y) => 1024 - (y + 3) / 11.2 * 1024, line = (q) => { h.beginPath(); q.forEach((p, i) => (i ? h.lineTo(X(p[0]), Y(p[1])) : h.moveTo(X(p[0]), Y(p[1])))); h.stroke(); };
+    h.fillStyle = WHITE; h.fillRect(0, 0, 4096, 1024); h.fillStyle = BLUE; h.beginPath(); [[front(-3), -3], [front(8.2), 8.2], [aft(8.2), 8.2], [aft(-3), -3]].forEach((p, i) => (i ? h.lineTo(X(p[0]), Y(p[1])) : h.moveTo(X(p[0]), Y(p[1])))); h.fill();
+    h.strokeStyle = 'rgba(70,80,92,0.13)'; h.lineWidth = 1.5; for (let d = 16; d < 60; d += 3.2) line([[d, -3], [d, 8.2]]); [-1.2, 1.1, 5.6].forEach((y) => line([[13.5, y], [50, y]]));
+    h.strokeStyle = 'rgba(60,70,82,0.5)'; h.lineWidth = 2.4; line([[13.2, 8.2], [12.8, 6.4], [11.2, 3.0], [10.6, 1.5], [5.6, 0.7]]);                                                                                     // main cargo door
+    h.lineWidth = 2; h.strokeRect(X(16.6), Y(0.95), 62, 150); h.fillStyle = '#3b434c'; [[17.2, 0.2], [18.3, 0.2]].forEach((p) => { h.beginPath(); h.roundRect(X(p[0]) - 9, Y(p[1]) - 13, 18, 26, 6); h.fill(); });         // crew door and windows
+    // fin: foil uv is (height, z) in metres. The blue sweep carries on up from the hull with pale arcs fanning across it
+    const fz = 46, fy = 4, FW = 10.4, FL = 17, f = mk(1024, 1674), S = 1024 / FW, FX = (y) => (y - fy) * S, FY = (d) => (FL - (d - fz)) * S;
+    f.fillStyle = WHITE; f.fillRect(0, 0, 1024, 1674); f.fillStyle = BLUE; f.beginPath(); [[front(4), 4], [front(14.4), 14.4], [63, 14.4], [63, 4]].forEach((p, i) => (i ? f.lineTo(FX(p[1]), FY(p[0])) : f.moveTo(FX(p[1]), FY(p[0])))); f.fill();
+    f.save(); f.clip(); f.lineCap = 'butt'; [[4.6, 0.5, '#4f7fd0'], [5.6, 0.62, '#dfe9f7'], [6.6, 0.55, '#7fa9e2'], [7.6, 0.6, '#4f7fd0'], [8.6, 0.4, '#b9d0f0']].forEach((q, i) => { f.strokeStyle = q[2]; f.lineWidth = q[1] * S; f.beginPath(); f.ellipse(FX(14.6 - i * 0.1), FY(65.2), q[0] * 1.02 * S, q[0] * 1.12 * S, 0, 0, 7); f.stroke(); }); f.restore();
+    const ft = mat(f, { roughness: 0.34 }); ft.map.repeat.set(1 / FW, 1 / FL); ft.map.offset.set(-fy / FW, -(fz - 28.2) / FL);
+    // lettering
+    const word = (txt, w, hh, fill, font, stretch) => { const x = mk(w, hh); x.font = font; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; const b = x.measureText(txt), tw = b.actualBoundingBoxLeft + b.actualBoundingBoxRight, th = b.actualBoundingBoxAscent + b.actualBoundingBoxDescent; x.setTransform(w * 0.97 / tw, 0, 0, hh * stretch / th, w / 2 - (b.actualBoundingBoxRight - b.actualBoundingBoxLeft) / 2 * w * 0.97 / tw, hh / 2 + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2 * hh * stretch / th); x.fillStyle = fill(x, th); x.fillText(txt, 0, 0); return x; }, sans = 'bold 200px Arial, "Liberation Sans", sans-serif';
+    const airbus = word('AIRBUS', 2048, 512, (x, th) => { const g = x.createLinearGradient(0, -th, 0, 0); g.addColorStop(0, '#8db4ea'); g.addColorStop(1, '#4f7cc6'); return g; }, sans, 0.9), beluga = word('BELUGA', 1536, 384, () => '#1c2468', sans, 0.72), reg = word('F-GXLH', 512, 128, () => '#2b3340', sans, 0.8), xlS = word('XL', 256, 256, () => '#9aa4ad', sans, 0.8);
+    const xl = mk(1024, 606); xl.fillStyle = '#a3abb2'; const poly = (q) => { xl.beginPath(); q.forEach((p, i) => (i ? xl.lineTo(p[0], p[1]) : xl.moveTo(p[0], p[1]))); xl.fill(); }; poly([[20, 0], [215, 0], [600, 606], [400, 606]]); poly([[425, 0], [610, 0], [205, 606], [10, 606]]); poly([[640, 0], [810, 0], [810, 455], [1010, 455], [1010, 606], [640, 606]]);
+    // whale eye, nose to the left
+    const e = mk(1024, 732), almond = (g) => { e.beginPath(); e.moveTo(60 + g, 400); e.bezierCurveTo(190 + g, 110 + g, 690 - g, 70 + g, 960 - g * 1.6, 330); e.bezierCurveTo(850 - g, 640 - g, 330 + g, 720 - g, 60 + g, 400); e.closePath(); };
+    e.fillStyle = '#0a0c12'; almond(0); e.fill(); e.fillStyle = '#f4f7fa'; almond(62); e.fill(); e.save(); almond(62); e.clip(); const ig = e.createRadialGradient(480, 400, 90, 480, 375, 277); ig.addColorStop(0, '#0a0d18'); ig.addColorStop(0.55, '#13204d'); ig.addColorStop(0.9, '#3f64b4'); ig.addColorStop(1, '#0a0d18'); e.fillStyle = ig; e.beginPath(); e.arc(480, 375, 275, 0, 7); e.fill(); e.restore();
+    e.fillStyle = '#ffffff'; e.beginPath(); e.ellipse(385, 280, 74, 56, -0.5, 0, 7); e.fill(); e.beginPath(); e.arc(560, 450, 26, 0, 7); e.fill();
+    const gl = new T.MeshPhysicalMaterial({ color: 0x0b1118, metalness: 0.55, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, side: T.DoubleSide }); gl.userData.noPaint = true;
+    return (belugaC = { hull: mat(h), fin: ft, airbus: dec(airbus), beluga: dec(beluga), reg: dec(reg), xl: dec(xl), xlS: dec(xlS), eye: dec(e), glass: gl });
+  }
 
   // airliner paint: cabin windows with rubber surrounds, doors with their frames, titles, panel lines, coloured tail
   const linerC = {};

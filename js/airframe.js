@@ -90,6 +90,22 @@
     for (let i = 0; i < NZ; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + 1, c = a + NA + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     return new T.Mesh(quads(pos, uv, idx, o.unit ? 'u' : 'm'), mat);
   };
+  // where the skin of section q lies at height y: the angle, and the half-width there
+  const angAt = (q, y) => { const up = y >= q[4], h = up ? q[2] - q[4] : q[4] - q[3], s = clamp(Math.abs(y - q[4]) / Math.max(1e-6, h), 0, 1), a = Math.asin(Math.min(1, Math.pow(s, (up ? q[5] : q[6]) / 2))); return up ? a : -a; };
+  function skinGrid(rows, zs, lohi, na, lf, uvAt) {
+    const pos = [], uv = [], idx = [], N = zs.length;
+    zs.forEach((z) => { const q = sec(rows, z), r = lohi(z), a0 = angAt(q, r[0]), a1 = angAt(q, r[1]), y0 = clamp(r[0], q[3], q[2]), y1 = clamp(r[1], q[3], q[2]);
+      for (let j = 0; j <= na; j++) { const g = j / na, a = uvAt ? angAt(q, y0 + (y1 - y0) * g) : a0 + (a1 - a0) * g, aa = a < 0 ? a + Math.PI * 2 : a, p = ringPt(q, aa); pos.push(p[0] < 1e-3 ? 0 : p[0] + Math.cos(a) * lf, p[1] + Math.sin(a) * lf, z); if (uvAt) uv.push(uvAt(z), g); else uv.push(a * q[1], z); } });
+    for (let i = 0; i < N - 1; i++) for (let j = 0; j < na; j++) { const a = i * (na + 1) + j, b = a + 1, c = a + na + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+    const g = quads(pos, uv, idx, 'u'), P = g.attributes.position, nm = g.attributes.normal, v = new V3(); for (let i = 0; i < P.count; i++) if (P.getX(i) === 0) { v.fromBufferAttribute(nm, i); v.x = 0; v.normalize(); nm.setXYZ(i, v.x, v.y, v.z); } // no crease where the halves meet on the crown
+    return g;
+  }
+  const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  // a stripe round both sides of a body between the heights lohi(z) = [low, high]; it closes over the crown wherever the skin is lower than `high`
+  K.band = (body, z0, z1, lohi, mat, o) => { o = o || {}; const g = skinGrid(body.userData.loft.rows, steps(z0, z1, o.nz || (K.full ? 110 : 30)), lohi, o.na || (K.full ? 18 : 6), o.lift || 0.02), grp = new T.Group(); both(grp, new T.Mesh(g, mat)); grp.traverse((q) => { q.userData.fpHide = true; }); return grp; };
+  // artwork projected square-on to both sides, w long and h high; it reads left to right on each side, or with o.face points the same way as the nose
+  K.side = (body, z, y, w, h, mat, o) => { o = o || {}; const z0 = z - w / 2, grp = new T.Group(), make = (rev) => { const ms = new T.Mesh(skinGrid(body.userData.loft.rows, steps(z0, z0 + w, 24), () => [y - h / 2, y + h / 2], 24, o.lift || 0.024, (q) => (rev ? 1 - (q - z0) / w : (q - z0) / w)), mat); ms.renderOrder = o.order || 1; ms.userData.noCast = ms.userData.fpHide = true; return ms; };
+    grp.add(make(!o.face)); const f = new T.Group(); f.scale.x = -1; f.add(make(false)); grp.add(f); grp.userData.fpHide = true; return grp; };
   // hollow intake or nacelle front: an outer skin with an open, optionally raked mouth, a wall with thickness, and a duct ending in a fan face
   K.duct = function (rows, mat, o) {
     o = Object.assign({ depth: 1.6, wall: 0.045 }, o); const g = new T.Group(), D = dense(rows, o), z0 = D[0][0], out = skin(D, mat, Object.assign({}, o, { dense: true, open: (o.open || '') + 'f' })); g.add(out);

@@ -143,7 +143,7 @@
   };
   function decorate(m, spec, opt, info) {
     const detail = !opt || opt.detail || !opt.noCockpit, lights = detail || (opt && opt.lights), big = spec.span > 22;
-    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), rep = big ? 1 / 9 : 1 / 5, smoothOnes = spec.id === 'a320' || spec.id === 'an225';
+    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), rep = big ? 1 / 9 : 1 / 5, smoothOnes = spec.id === 'a320' || spec.id === 'an225' || spec.id === 'beluga';
     const lum = (c) => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
     const c0 = ud.core && ud.core.children[0], prim = c0 && c0.material && c0.material.color ? c0.material.color : new T.Color(0x808080), Lp = Math.max(0.01, lum(prim));
     ud.baseColor = paint && paint.cols ? paint.cols[0].clone() : prim.clone();

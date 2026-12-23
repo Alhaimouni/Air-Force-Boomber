@@ -250,7 +250,7 @@ window.G = {};
       thrustDry: 1377000, thrustAB: 0, machThrust: -0.5,
       CL0: 0.3, CLa: 5.4, alphaStall: 0.26, flapCL: 0.95, CD0: 0.02, k: 0.04, CDw: 0.09,
       maxG: 2.0, minG: -0.8, rollRate: 0.24, pitchRate: 0.09, yawRate: 0.06, tauRoll: 0.9, tauPitch: 0.9,
-      qRef: 3000, machLimit: 0.72, ceiling: 11000, gearH: 4.45, maxRot: 0.12, sinkLimit: 4, spool: 0.26,
+      qRef: 3000, machLimit: 0.72, ceiling: 11000, gearH: 4.45, maxRot: 0.12, sinkLimit: 4, spool: 0.26, cargo: 250, landPay: 90000,
       weapons: [], flares: 0,
       cam: { dist: 140, height: 26, cockpit: [-0.6, 2.55, -36.9] },
       sound: { whine: [200, 640, 0.08, 'sawtooth'], roar: [440, 0.6], rumble: [85, 0.8], ab: 0 },
@@ -265,6 +265,19 @@ window.G = {};
       cam: { dist: 190, height: 0, cockpit: [0, 1.4, -30] },
       sound: { whine: [50, 80, 0.0, 'sine'], roar: [320, 1.0], rumble: [75, 1.3], ab: 1.6 },
       stats: 'To the Moon · 14,000 kN thrust · 500 t of propellant'
+    }
+    ,{
+      // A330 wings, engines and lower fuselage under an 8.8 m wide cargo hold, painted as a smiling beluga whale; the cockpit sits below the cargo floor
+      id: 'beluga', name: 'Airbus BelugaXL (A330-743L)', role: 'Oversize cargo transport (civil)', origin: 'Europe', price: 500000, civil: true,
+      mass: 185000, S: 361.6, span: 60.3, length: 63.1,
+      thrustDry: 632000, thrustAB: 0, machThrust: -0.5,
+      CL0: 0.28, CLa: 5.4, alphaStall: 0.26, flapCL: 0.95, CD0: 0.041, k: 0.037, CDw: 0.1,
+      maxG: 2.3, minG: -0.9, rollRate: 0.3, pitchRate: 0.11, yawRate: 0.07, tauRoll: 0.8, tauPitch: 0.8,
+      qRef: 3100, machLimit: 0.69, ceiling: 11000, gearH: 4.9, maxRot: 0.15, sinkLimit: 4, spool: 0.27, cargo: 50.5, landPay: 60000,
+      weapons: [], flares: 0,
+      cam: { dist: 104, height: 21, cockpit: [-0.5, -0.1, -24.2] },
+      sound: { whine: [210, 680, 0.075, 'sawtooth'], roar: [470, 0.52], rumble: [92, 0.62], ab: 0 },
+      stats: 'Mach 0.69 · 50.5 t payload · 2,209 m³ hold · 2 × Trent 700'
     }
   ];
   G.aircraftById = (id) => G.AIRCRAFT.find((a) => a.id === id);
