@@ -25,29 +25,33 @@
 
   const AIRPORTS = G.AIRPORTS = [
     { name: 'Capital Intl', x: 0, z: 0 },
-    { name: 'Westfield AB', x: -27000, z: 5000, city: 'Westfield' },
+    { name: 'Dunmarrow AB', x: -27000, z: 5000, city: 'Dunmarrow' },
     { name: 'Northpoint', x: -7000, z: -36000, city: 'Northpoint' },
-    { name: 'Heathrow', x: -41500, z: -30000, city: 'London' },
-    { name: 'Dubai Intl', x: -5600, z: 50000, city: 'Dubai' },
-    { name: 'Cairo Intl', x: -27800, z: 41500, city: 'Cairo' },
-    { name: 'Queen Alia Intl', x: -42500, z: 41800, city: 'Amman', noLink: true }
+    { name: 'Brackhollow Intl', x: -41500, z: -30000, city: 'Brackhollow' },
+    { name: 'Zahrium Intl', x: -5600, z: 50000, city: 'Zahrium' },
+    { name: 'Qasmira Intl', x: -27800, z: 41500, city: 'Qasmira' },
+    { name: 'Rashadun Intl', x: -42500, z: 41800, city: 'Rashadun', noLink: true }
   ];
+  // City names are invented; comments elsewhere name the real place each one is modelled on: Corvessa is New York,
+  // Dunmarrow is Westfield, Brackhollow is London, Velmaris is Paris, Zahrium is Dubai, Qasmira is Cairo, Rashadun is Amman,
+  // Zerindal is Zarqa, Orbesh is Irbid, Taromere is Jerash, Halvane is Madaba and Sandrith is Petra. Saves store a city or
+  // airport by its position in these lists, so names can change but the order must not.
   // the first entry is the original metropolis (elliptical); the rest are circular
   const CITIES = G.CITIES = [
-    { name: 'New York', x: 0, z: -9500, rx: 6000, rz: 5200, r: 6000, seed: 5, main: true },
-    { name: 'Westfield', x: -23400, z: 4600, r: 2100, seed: 31, style: 'temperate', town: true, core: 0.22, mid: 0.52, hmax: 150, hmid: 60, tallP: 0.3 },
+    { name: 'Corvessa', x: 0, z: -9500, rx: 6000, rz: 5200, r: 6000, seed: 5, main: true },
+    { name: 'Dunmarrow', x: -23400, z: 4600, r: 2100, seed: 31, style: 'temperate', town: true, core: 0.22, mid: 0.52, hmax: 150, hmid: 60, tallP: 0.3 },
     { name: 'Northpoint', x: -9900, z: -36200, r: 2100, seed: 47, style: 'temperate', town: true, core: 0.22, mid: 0.52, hmax: 150, hmid: 60, tallP: 0.3 },
-    { name: 'London', x: -34500, z: -30000, r: 3600, seed: 11, style: 'london', core: 0.2, mid: 0.6, hmax: 230, hmid: 60, tallP: 0.18 },
-    { name: 'Paris', x: -56000, z: -8000, r: 3400, seed: 12, style: 'paris', core: 0.1, mid: 0.8, hmax: 170, hmid: 26, tallP: 0.02 },
-    { name: 'Dubai', x: 600, z: 50000, r: 3800, seed: 13, style: 'gulf', core: 0.42, mid: 0.72, hmax: 400, hmid: 75, tallP: 0.45 },
-    { name: 'Cairo', x: -21000, z: 42000, r: 3500, seed: 14, style: 'cairo', core: 0.1, mid: 0.72, hmax: 140, hmid: 34, tallP: 0.07 },
+    { name: 'Brackhollow', x: -34500, z: -30000, r: 3600, seed: 11, style: 'london', core: 0.2, mid: 0.6, hmax: 230, hmid: 60, tallP: 0.18 },
+    { name: 'Velmaris', x: -56000, z: -8000, r: 3400, seed: 12, style: 'paris', core: 0.1, mid: 0.8, hmax: 170, hmid: 26, tallP: 0.02 },
+    { name: 'Zahrium', x: 600, z: 50000, r: 3800, seed: 13, style: 'gulf', core: 0.42, mid: 0.72, hmax: 400, hmid: 75, tallP: 0.45 },
+    { name: 'Qasmira', x: -21000, z: 42000, r: 3500, seed: 14, style: 'cairo', core: 0.1, mid: 0.72, hmax: 140, hmid: 34, tallP: 0.07 },
     // Jordan: the capital, the northern governorates of Zarqa and Irbid, Jerash and Madaba, and Petra in the south
-    { name: 'Amman', x: -48000, z: 34000, r: 3600, seed: 15, style: 'levant', core: 0, mid: 0.52, hmax: 120, hmid: 22, tallP: 0.012 },
-    { name: 'Zarqa', x: -40500, z: 28200, r: 1900, seed: 21, style: 'levant', green: 0.6, core: 0, mid: 0.4, hmax: 60, hmid: 18, tallP: 0, ind: 0.2 },
-    { name: 'Irbid', x: -50500, z: 22000, r: 2200, seed: 22, style: 'levant', core: 0, mid: 0.45, hmax: 70, hmid: 20, tallP: 0.006 },
-    { name: 'Jerash', x: -52500, z: 28000, r: 800, seed: 24, style: 'levant', town: true, core: 0, mid: 0.2, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
-    { name: 'Madaba', x: -51500, z: 41500, r: 850, seed: 25, style: 'levant', town: true, core: 0, mid: 0.2, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
-    { name: 'Petra', x: -56000, z: 50500, r: 950, seed: 23, style: 'levant', town: true, green: 0.22, core: 0, mid: 0.25, hmax: 30, hmid: 14, tallP: 0, ind: 0 }
+    { name: 'Rashadun', x: -48000, z: 34000, r: 3600, seed: 15, style: 'levant', core: 0, mid: 0.52, hmax: 120, hmid: 22, tallP: 0.012 },
+    { name: 'Zerindal', x: -40500, z: 28200, r: 1900, seed: 21, style: 'levant', green: 0.6, core: 0, mid: 0.4, hmax: 60, hmid: 18, tallP: 0, ind: 0.2 },
+    { name: 'Orbesh', x: -50500, z: 22000, r: 2200, seed: 22, style: 'levant', core: 0, mid: 0.45, hmax: 70, hmid: 20, tallP: 0.006 },
+    { name: 'Taromere', x: -52500, z: 28000, r: 800, seed: 24, style: 'levant', town: true, core: 0, mid: 0.2, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
+    { name: 'Halvane', x: -51500, z: 41500, r: 850, seed: 25, style: 'levant', town: true, core: 0, mid: 0.2, hmax: 30, hmid: 14, tallP: 0, ind: 0 },
+    { name: 'Sandrith', x: -56000, z: 50500, r: 950, seed: 23, style: 'levant', town: true, green: 0.22, core: 0, mid: 0.25, hmax: 30, hmid: 14, tallP: 0, ind: 0 }
   ];
   function cityS(c, a) {
     const sd = c.seed || 5, n = fbm(Math.cos(a) * 1.5 + sd * 1.37 + 20, Math.sin(a) * 1.5 + sd * 0.71 + 20, 3);
@@ -449,9 +453,9 @@
       rivers.push(wiggle(L[0].x, L[0].z, 9000, -26000, 2200, 31), wiggle(L[1].x, L[1].z, 8500, 9000, 3000, 37), wiggle(L[4].x, L[4].z, 9500, -52000, 2600, 41));
       rivers.push(wiggle(-57200, 15500, L[12].x, L[12].z - 1500, 1100, 53)); // the River Jordan runs down to the Dead Sea
       const cityXY = (n) => { if (typeof n !== 'string') return n; const c = CITIES.find((q) => q.name === n); return [c.x, c.z]; };
-      this.roadPaths = [['New York', 'Westfield'], ['Westfield', 'Paris'], ['New York', 'Northpoint'], ['Northpoint', 'London'], ['London', 'Paris'], ['Westfield', 'Cairo'], ['Cairo', 'Dubai'], ['Cairo', 'Amman'], ['Paris', 'Amman']]
-        .concat([['London', 'Amman'], ['Northpoint', 'Paris'], ['Dubai', 'New York']])
-        .concat([['Amman', 'Zarqa'], ['Amman', 'Jerash'], ['Jerash', 'Irbid'], ['Zarqa', 'Irbid'], ['Amman', 'Madaba'], ['Madaba', 'Petra'], ['Amman', [-42500, 40300]], ['Petra', 'Cairo'], ['Zarqa', 'Cairo'], ['Irbid', 'Westfield'], ['Paris', 'Westfield'], ['London', 'New York']]).map((p, i) => {
+      this.roadPaths = [['Corvessa', 'Dunmarrow'], ['Dunmarrow', 'Velmaris'], ['Corvessa', 'Northpoint'], ['Northpoint', 'Brackhollow'], ['Brackhollow', 'Velmaris'], ['Dunmarrow', 'Qasmira'], ['Qasmira', 'Zahrium'], ['Qasmira', 'Rashadun'], ['Velmaris', 'Rashadun']]
+        .concat([['Brackhollow', 'Rashadun'], ['Northpoint', 'Velmaris'], ['Zahrium', 'Corvessa']])
+        .concat([['Rashadun', 'Zerindal'], ['Rashadun', 'Taromere'], ['Taromere', 'Orbesh'], ['Zerindal', 'Orbesh'], ['Rashadun', 'Halvane'], ['Halvane', 'Sandrith'], ['Rashadun', [-42500, 40300]], ['Sandrith', 'Qasmira'], ['Zerindal', 'Qasmira'], ['Orbesh', 'Dunmarrow'], ['Velmaris', 'Dunmarrow'], ['Brackhollow', 'Corvessa']]).map((p, i) => {
           const a = cityXY(p[0]), b = cityXY(p[1]), n = 12, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l, ctl = [];
           for (let s = 0; s <= n; s++) { const t = s / n, o = Math.sin(t * Math.PI) * Math.min(1700, l * 0.13) * (vnoise(i * 3 + 60 + t * 4.3, (i * 3 + 60) * 1.7) - 0.5) * 2; ctl.push(V(a[0] + dx * t + nx * o, a[1] + dz * t + nz * o)); }
           return new T.CatmullRomCurve3(ctl).getSpacedPoints(Math.ceil(l / 110));
@@ -1230,7 +1234,7 @@
       }
       const jordan = (n) => CITIES.find((c) => c.name === n);
       // sandstone mesas ring Petra, standing in for the mountains the valley is cut into
-      { const c = jordan('Petra');
+      { const c = jordan('Sandrith');
         for (let i = 0; i < 150; i++) {
           const a = r() * 6.283, rr = r.range(1500, 7500), x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
           if (x > c.x - 3900 && x < c.x - 950 && z > c.z - 1500 && z < c.z + 650) continue;
@@ -1246,12 +1250,12 @@
           const s = r.range(0.75, 1.2); put(key, x, h, z, s, s, s, r() * 6.28, r.pick(hexes));
         }
       };
-      ['Irbid', 'Jerash', 'Madaba', 'Amman', 'Zarqa'].forEach((n, k) => { const c = jordan(n); for (let i = 0; i < (k < 3 ? 80 : 45); i++) { const p = G.cityEdge(c, r() * 6.283, r.range(350, 3600)); grove(p[0], p[1], 'olive', r.int(6, 10), r.int(6, 10), 13, [0x5a6b3a, 0x66754a, 0x4f6034, 0x6f7d50]); } });
+      ['Orbesh', 'Taromere', 'Halvane', 'Rashadun', 'Zerindal'].forEach((n, k) => { const c = jordan(n); for (let i = 0; i < (k < 3 ? 80 : 45); i++) { const p = G.cityEdge(c, r() * 6.283, r.range(350, 3600)); grove(p[0], p[1], 'olive', r.int(6, 10), r.int(6, 10), 13, [0x5a6b3a, 0x66754a, 0x4f6034, 0x6f7d50]); } });
       CITIES.forEach((c) => { if (desertF(c.x, c.z) < 0.5) return; for (let i = 0; i < 34; i++) { const p = G.cityEdge(c, r() * 6.283, r.range(250, 3000)); grove(p[0], p[1], 'palm', r.int(3, 6), r.int(3, 6), 11, [0xffffff, 0xe8f0e0, 0xd8e8d0]); } });
       [[-55600, 36000], [-55700, 39500], [-55900, 42300], [-56000, 34500]].forEach((p) => { for (let i = 0; i < 6; i++) grove(p[0] + r.range(-500, 500), p[1] + r.range(-800, 800), 'palm', 5, 5, 11, [0xffffff, 0xe0ecd8]); });
       // irrigated circles and field strips on the flat desert plains, plus plastic greenhouses
       const GREENS = [0x4f7a34, 0x5f8a3a, 0x3f6a2c, 0x7a9a48, 0x9a8a50, 0x6a5a3a];
-      const flats = CITIES.filter((c) => desertF(c.x, c.z) > 0.5 && c.name !== 'Petra').map((c) => [c.x, c.z, c.r + 3100]).concat(AIRPORTS.filter((a) => desertF(a.x, a.z) > 0.5).map((a) => [a.x, a.z, 5600]));
+      const flats = CITIES.filter((c) => desertF(c.x, c.z) > 0.5 && c.name !== 'Sandrith').map((c) => [c.x, c.z, c.r + 3100]).concat(AIRPORTS.filter((a) => desertF(a.x, a.z) > 0.5).map((a) => [a.x, a.z, 5600]));
       // every flat piece claims its rectangle, so no two ever overlap (overlapping coplanar pieces flicker) and none covers a highway
       const claims = new Map(), CL = 500, roadCells = new Set();
       (this.roadPaths || []).forEach((pts) => { for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 20); for (let k = 0; k <= n; k++) roadCells.add(Math.floor((a.x + (b.x - a.x) * k / n) / 40) + ',' + Math.floor((a.z + (b.z - a.z) * k / n) / 40)); } });
@@ -1282,7 +1286,7 @@
       // nothing else (rocks, houses, trees) may stand in a field
       lists.forEach((list, key) => { if (flatKeys[key]) return; let n = 0; for (let i = 0; i < list.length; i++) { const it = list[i]; if (clear(it[0], it[2], key === 'greenhouse' ? 26 : 4)) list[n++] = it; } list.length = n; });
       // solar farms outside the desert cities
-      [['Zarqa', 2800, 0.3], ['Amman', 4600, 2.3], ['Petra', 2300, 1.2], ['Dubai', 5200, 3.6], ['Cairo', 4700, 5.2], ['Irbid', 3000, 0.9]].forEach((q) => {
+      [['Zerindal', 2800, 0.3], ['Rashadun', 4600, 2.3], ['Sandrith', 2300, 1.2], ['Zahrium', 5200, 3.6], ['Qasmira', 4700, 5.2], ['Orbesh', 3000, 0.9]].forEach((q) => {
         const c = jordan(q[0]), p = G.cityEdge(c, q[2], q[1]);
         for (let k = 0; k < 16; k++) for (let j = 0; j < 2; j++) { const x = p[0] + j * 124, z = p[1] + k * 7.5; if (ok(x, z, 1.5) >= 0 && ok(x + 55, z, 1.5) >= 0 && ok(x - 55, z, 1.5) >= 0) put('solar', x, self.rawHeight(x, z), z, 1, 1, 1, 0, 0xffffff); }
       });
