@@ -3,7 +3,7 @@
   'use strict';
   const T = THREE, clamp = G.clamp;
   const _v = new T.Vector3(), _d = new T.Vector3();
-  const GREEN = '#6dff8f', RED = '#ff4b3a', AMBER = '#ffc341';
+  const GREEN = '#6dff8f', RED = '#ff4b3a', AMBER = '#ffc341', MISSILE = 'MISSILE  —  BREAK / FLARES [C]';
 
   function proj(g, v, out) {
     _v.copy(v).applyMatrix4(g.camera.matrixWorldInverse);
@@ -153,6 +153,18 @@
       x.fillText('WIND ' + wx.windText(wx.wind).toUpperCase() + (k ? '  ·  ' + k : '') + (vis < 9500 ? '  ·  VIS ' + (vis < 1000 ? Math.round(vis / 50) * 50 + ' M' : (vis / 1000).toFixed(1) + ' KM') : ''), mcx + mr + 14, H - 24);
     }
   }
+  // incoming missiles: an arrow towards each one, with its distance
+  function missileArrows(g, x, W, H) {
+    g.missiles.forEach((m) => {
+      _d.copy(m.pos).applyMatrix4(g.camera.matrixWorldInverse);
+      const a = Math.atan2(_d.x, -_d.y === 0 ? 1e-6 : _d.y), r = Math.min(W, H) * 0.3;
+      const ang = Math.atan2(-_d.y, _d.x); // screen angle
+      const px = W / 2 + Math.cos(ang) * r, py = H / 2 + Math.sin(ang) * r;
+      x.save(); x.translate(px, py); x.rotate(ang); x.fillStyle = RED;
+      x.beginPath(); x.moveTo(14, 0); x.lineTo(-8, -8); x.lineTo(-8, 8); x.closePath(); x.fill(); x.restore();
+      x.fillStyle = RED; x.textAlign = 'center'; x.fillText((m.dist / 1000).toFixed(1) + ' km', px, py + 22); x.fillStyle = GREEN;
+    });
+  }
   const GQ = [[0, 0], [0, 0], [0, 0], [0, 0]];
   function glassQuad(g, cp) { const ck = g.model.userData.cockpit; g.model.updateMatrix(); ck.updateWorldMatrix(true, false); for (let i = 0; i < 4; i++) { _v.copy(cp.hud[i]).applyMatrix4(ck.matrixWorld).applyMatrix4(g.camera.matrixWorldInverse); if (_v.z > -0.05) return false; _v.applyMatrix4(g.camera.projectionMatrix); GQ[i][0] = (_v.x * 0.5 + 0.5) * g.W; GQ[i][1] = (-_v.y * 0.5 + 0.5) * g.H; } return true; }
 
@@ -163,6 +175,12 @@
     x.lineWidth = 1.6; x.strokeStyle = GREEN; x.fillStyle = GREEN; x.font = '13px Consolas, monospace'; x.textBaseline = 'middle';
     // (the dark halo that keeps the symbology readable over bright ground is a single CSS drop-shadow on the canvas,
     // set in game.js: one GPU pass a frame instead of a blurred shadow behind each of several hundred strokes)
+    // From outside the aircraft the picture stays clean: only incoming missiles are marked. Everything else is read in the cockpit view (V).
+    if (g.view !== 1) {
+      if (!g.missiles.length) return;
+      if (performance.now() % 500 < 300) { x.textAlign = 'center'; x.font = 'bold 22px Consolas, monospace'; x.fillStyle = RED; x.fillText(MISSILE, W / 2, H * 0.26); x.font = '13px Consolas, monospace'; }
+      missileArrows(g, x, W, H); return;
+    }
     const pd = pitch * 57.3;
     // From the pilot's seat the flight symbols are on the head-up display glass, and the rest is read off the panel. The F-35 has no such
     // glass: its helmet shows the symbols everywhere, so it keeps the overlay, as does anyone who turns it on with J.
@@ -218,7 +236,7 @@
     x.textAlign = 'center'; x.font = 'bold 22px Consolas, monospace';
     let wy = H * 0.26; const blink = (performance.now() % 500) < 300;
     const warnTxt = (t, c) => { x.fillStyle = c; x.fillText(t, W / 2, wy); wy += 28; };
-    if (g.missiles.length && blink) warnTxt('MISSILE  —  BREAK / FLARES [C]', RED);
+    if (g.missiles.length && blink) warnTxt(MISSILE, RED);
     else if (g.locked && !g.missiles.length) { x.font = 'bold 15px Consolas, monospace'; warnTxt('RADAR LOCK', AMBER); x.font = 'bold 22px Consolas, monospace'; }
     if (f.stalled && blink) warnTxt('STALL', RED);
     if (g.windshear && blink) warnTxt('WINDSHEAR', RED);
@@ -236,16 +254,7 @@
     else if (f.onGround && f.V < 3 && f.throttle < 0.05 && g.time < 12) { x.font = '15px Consolas, monospace'; warnTxt('Hold SHIFT for throttle · pull back [S / ↓] at rotation speed · H = help', GREEN); }
     x.fillStyle = GREEN; x.font = '13px Consolas, monospace';
 
-    // missile direction arrows
-    g.missiles.forEach((m) => {
-      _d.copy(m.pos).applyMatrix4(g.camera.matrixWorldInverse);
-      const a = Math.atan2(_d.x, -_d.y === 0 ? 1e-6 : _d.y), r = Math.min(W, H) * 0.3;
-      const ang = Math.atan2(-_d.y, _d.x); // screen angle
-      const px = W / 2 + Math.cos(ang) * r, py = H / 2 + Math.sin(ang) * r;
-      x.save(); x.translate(px, py); x.rotate(ang); x.fillStyle = RED;
-      x.beginPath(); x.moveTo(14, 0); x.lineTo(-8, -8); x.lineTo(-8, 8); x.closePath(); x.fill(); x.restore();
-      x.fillStyle = RED; x.textAlign = 'center'; x.fillText((m.dist / 1000).toFixed(1) + ' km', px, py + 22); x.fillStyle = GREEN;
-    });
+    missileArrows(g, x, W, H);
 
     // mission target markers and steering cue
     const ms = g.mission || g.landNav;

@@ -245,7 +245,8 @@
 
     // ---------- marker on the head-up display
     hud(x) {
-      const m = S && S.mark; if (!m || g.landNav) return; const W = g.W, H = g.H, cam = g.camera, f = g.flight, d = hyp(m.x - f.pos.x, m.y - f.pos.y, m.z - f.pos.z), lab = m.n + ' ' + (d / 1000).toFixed(1) + 'km';
+      const m = S && S.mark; if (!m || g.landNav || g.view !== 1) return; // the outside view carries no markers
+      const W = g.W, H = g.H, cam = g.camera, f = g.flight, d = hyp(m.x - f.pos.x, m.y - f.pos.y, m.z - f.pos.z), lab = m.n + ' ' + (d / 1000).toFixed(1) + 'km';
       _a.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse); const front = _a.z < -0.5, ang = Math.atan2(-_a.y, _a.x); _a.applyMatrix4(cam.projectionMatrix); const px = (_a.x * 0.5 + 0.5) * W, py = (-_a.y * 0.5 + 0.5) * H;
       x.strokeStyle = x.fillStyle = m.c; x.lineWidth = 2; x.textAlign = 'center'; x.font = '12px Consolas, monospace';
       if (front && px > 40 && px < W - 40 && py > 40 && py < H - 40) { const s = 12 + Math.sin(performance.now() * 0.006) * 2; x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); x.stroke(); x.fillText(lab, px, py - s - 9); }

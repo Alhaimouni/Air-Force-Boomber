@@ -124,6 +124,7 @@ details#paintBox summary { cursor: pointer; font-size: 12px; letter-spacing: 0.1
 #hangar header { top: 18px; }
 @media (max-width: 1100px) { .panel { width: 280px; left: 12px; } .card { width: 290px; right: 12px; } #btnPrev { left: 304px; } #btnNext { right: 314px; } #help { width: 320px; } }
 @media (max-height: 700px) { .mode { padding: 6px 8px; } .opts .sand { margin-top: 7px; } }
+#objective.ext::after { content: "V: cockpit view, with markers and flight data"; display: block; color: #9fd0ff; }
 #objective .tm { color: #6dff8f; font-weight: 700; }
 
 /* joystick setup */
