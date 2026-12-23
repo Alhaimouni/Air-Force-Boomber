@@ -218,6 +218,7 @@
     if (rtbP) { x.strokeStyle = '#6dff8f'; x.lineWidth = 2; x.beginPath(); x.arc((rtbP.x - f.pos.x) * ppm, (rtbP.z - f.pos.z) * ppm, 8, 0, 6.283); x.stroke(); }
     if (range >= 30000) { x.fillStyle = '#e8edf2'; x.font = '10px Consolas, monospace'; x.textAlign = 'center'; G.CITIES.forEach((ct) => { if (ct.town) return; x.save(); x.translate((ct.x - f.pos.x) * ppm, (ct.z - f.pos.z) * ppm); x.rotate(-yaw); x.fillText(ct.name, 0, -8); x.restore(); }); }
     g.traffic.forEach((t) => { if (t.model.visible) dot(t.model.position.x, t.model.position.z, '#ffffff', 2); });
+    { const D = G.DEVHOUSE, hx = (D.x - f.pos.x) * ppm, hy = (D.z - f.pos.z) * ppm; if (Math.hypot(hx, hy) < mr) { x.save(); x.translate(hx, hy); x.rotate(-yaw); x.fillStyle = '#ff5a7a'; x.beginPath(); x.moveTo(0, 5); x.bezierCurveTo(-9, -2, -4, -8, 0, -3); x.bezierCurveTo(4, -8, 9, -2, 0, 5); x.fill(); x.restore(); } } // home
     g.missiles.forEach((m) => dot(m.pos.x, m.pos.z, '#ffe04a', 2.5));
     (g.balloons || []).forEach((b) => { if (b.alive) dot(b.m.position.x, b.m.position.z, '#ffd24a', 2.4); });
     (g.subs || []).forEach((s) => { if (s.alive && s.depth < 0.6) dot(s.m.position.x, s.m.position.z, s.friendly ? '#4ad8ff' : '#ff8a3a', 2.6); });
