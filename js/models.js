@@ -256,12 +256,14 @@
     const P = ud.cp;
     if (P && ud.cockpit && ud.cockpit.visible) {
       if (P.stick) { P.stick.rotation.x = st.pitch * 0.17; P.stick.rotation.z = -st.roll * (P.wheel ? 0.02 : 0.17); }
-      if (P.wheel) P.wheel.rotation.z = -st.roll * 0.9;
-      if (P.thr) P.thr.position.z = P.thrZ - st.throttle * P.thrRange;
+      if (P.wheel) { P.wheel.rotation.z = -st.roll * 0.62; P.turn.rotation.z = st.roll * 0.34; } // the hand slips round the horn rather than bending the wrist
+      if (P.thr && !P.levers) P.thr.position.z = P.thrZ - st.throttle * P.thrRange;
       if (P.levers) P.levers.forEach((lv) => { lv.rotation.x = 0.5 - st.throttle * 1.0; });
       if (P.gearH) P.gearH.position.y += ((st.gearTarget ? -0.5 : -0.42) + (P.levers ? 0 : 0.03) - P.gearH.position.y) * k(8);
       if (P.flapL) P.flapL.rotation.x = -0.4 + st.flapsTarget * 0.8;
       if (P.brkL) P.brkL.rotation.x = -0.4 + st.brake * 0.8;
+      if (P.levers && P.thr) { const a = P.levers[0].rotation.x; P.thr.position.set(P.thrP[0], P.thrP[1] + Math.cos(a) * P.thrP[3], P.thrP[2] + Math.sin(a) * P.thrP[3]); P.thr.rotation.x = a * 0.35; } // the hand stays on the knobs
+      if (P.arms) K.poseArms(P.arms, ud.cockpit);
     }
     return A;
   };
@@ -271,7 +273,7 @@
     if (K.noBake) return; // (kept apart when checking that every piece touches its neighbours)
     const ud = m.userData, F = G.flattenModel, P = ud.cp;
     (ud.legs || []).forEach((l) => { l.wheels.forEach((w) => F(w, [])); F(l.low, l.wheels); F(l.steer, [l.low]); }); (ud.stores || []).forEach((b) => F(b, [])); (ud.nozzles || []).forEach((n) => F(n, []));
-    if (P) { const mv = [P.stick, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || []).filter(Boolean); if (P.wheel) F(P.wheel, []); mv.forEach((o) => F(o, [P.wheel])); F(ud.cockpit, mv); }
+    if (P) { const mv = [P.stick, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); } mv.forEach((o) => F(o, [P.wheel])); F(ud.cockpit, mv); }
     if (ud.fp) F(ud.fp, []); if (ud.core) F(ud.core, []);
     F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], (ud.surf || []).map((q) => q.pivot)));
   }

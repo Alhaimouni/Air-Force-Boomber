@@ -19,55 +19,20 @@
   }
   const A = [0, 0], B = [0, 0], P = [0, 0];
 
-  G.drawHUD = function (g) {
-    const x = g.hctx, W = g.W, H = g.H, f = g.flight, e = f.euler();
-    const pitch = e.x, yaw = e.y, roll = e.z;
-    x.clearRect(0, 0, W, H);
-    x.lineWidth = 1.6; x.strokeStyle = GREEN; x.fillStyle = GREEN; x.font = '13px Consolas, monospace'; x.textBaseline = 'middle';
-    // (the dark halo that keeps the symbology readable over bright ground is a single CSS drop-shadow on the canvas,
-    // set in game.js: one GPU pass a frame instead of a blurred shadow behind each of several hundred strokes)
-    const pd = pitch * 57.3;
-
-    // pitch ladder (world-conformal)
-    for (let p = -80; p <= 80; p += 10) {
-      if (Math.abs(p - pd) > 26) continue;
-      const pr = p / 57.3, inner = p === 0 ? 0.035 : 0.05, outer = p === 0 ? 0.42 : 0.13;
-      x.setLineDash(p < 0 ? [7, 5] : []);
-      for (let s = -1; s <= 1; s += 2) {
-        if (projDir(g, yaw + s * inner, pr, A) && projDir(g, yaw + s * outer, pr, B)) {
-          x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke();
-          if (p !== 0) { x.textAlign = s < 0 ? 'left' : 'right'; x.fillText(String(Math.abs(p)), B[0] - s * 4 + (s < 0 ? -26 : 26), B[1]); }
-        }
-      }
-    }
-    x.setLineDash([]);
-    // boresight
-    _d.set(0, 0, -1).applyQuaternion(f.q).multiplyScalar(5000).add(g.camera.position);
-    if (proj(g, _d, A)) { x.beginPath(); x.moveTo(A[0] - 14, A[1]); x.lineTo(A[0] - 5, A[1]); x.lineTo(A[0], A[1] + 5); x.lineTo(A[0] + 5, A[1]); x.lineTo(A[0] + 14, A[1]); x.stroke(); }
-    // flight path marker
-    let fpm = false;
-    if (f.V > 15) {
-      _d.copy(f.vel).normalize().multiplyScalar(5000).add(g.camera.position);
-      if (proj(g, _d, P)) {
-        fpm = true;
-        x.beginPath(); x.arc(P[0], P[1], 7, 0, 6.283); x.moveTo(P[0] - 7, P[1]); x.lineTo(P[0] - 20, P[1]); x.moveTo(P[0] + 7, P[1]); x.lineTo(P[0] + 20, P[1]); x.moveTo(P[0], P[1] - 7); x.lineTo(P[0], P[1] - 15); x.stroke();
-      }
-    }
-    // bomb impact pipper
-    if (g.impact && g.ammoCount() > 0 && proj(g, g.impact, A)) {
-      x.strokeStyle = AMBER; x.fillStyle = AMBER;
-      if (fpm) { x.beginPath(); x.moveTo(P[0], P[1] + 8); x.lineTo(A[0], A[1] - 12); x.stroke(); }
-      x.beginPath(); x.arc(A[0], A[1], 12, 0, 6.283); x.stroke(); x.fillRect(A[0] - 1.5, A[1] - 1.5, 3, 3);
-      x.textAlign = 'left'; x.fillText((g.impactT).toFixed(1) + 's', A[0] + 17, A[1]);
-      x.strokeStyle = GREEN; x.fillStyle = GREEN;
-    }
-
-    // Moon marker for the rocket
-    if (g.spec.rocket && proj(g, G.MOON.pos, A)) {
-      x.strokeStyle = AMBER; x.fillStyle = AMBER; x.beginPath(); x.moveTo(A[0], A[1] - 14); x.lineTo(A[0] + 14, A[1]); x.lineTo(A[0], A[1] + 14); x.lineTo(A[0] - 14, A[1]); x.closePath(); x.stroke();
-      x.textAlign = 'center'; x.fillText('MOON ' + Math.max(0, f.moonDist / 1000).toFixed(f.moonDist < 20000 ? 1 : 0) + ' km', A[0], A[1] + 28);
-      x.strokeStyle = GREEN; x.fillStyle = GREEN;
-    }
+  // the symbols a pilot sees on the head-up display glass: speed, height, heading and stores round the flight path
+  function glassData(g, x, q, ppr) {
+    const f = g.flight, cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4, fs = clamp(ppr * 0.0215, 11, 26), k = ppr, F = (m) => { x.font = 'bold ' + (fs * (m || 1)).toFixed(1) + 'px Consolas, monospace'; }, w = g.currentWeapon();
+    const y0 = cy - 0.035 * k, L = cx - 0.092 * k, R = cx + 0.092 * k, ln = fs * 1.2; x.lineWidth = Math.max(1.1, fs * 0.09); x.textAlign = 'center';
+    F(1.12); x.strokeRect(L - 0.044 * k, y0 - fs * 0.8, 0.078 * k, fs * 1.6); x.fillText(String(Math.round(f.ias * G.KTS)), L - 0.005 * k, y0 + 1); x.strokeRect(R - 0.043 * k, y0 - fs * 0.8, 0.088 * k, fs * 1.6); x.fillText(String(Math.round(f.pos.y * G.FT / 10) * 10), R + 0.001 * k, y0 + 1);
+    F(0.9); x.textAlign = 'left'; ['M ' + f.mach.toFixed(2), 'G ' + f.nz.toFixed(1), 'α ' + (f.alpha * 57.3).toFixed(0)].forEach((t, i) => x.fillText(t, L - 0.044 * k, y0 + ln * (i + 1.5))); x.textAlign = 'right';
+    ['R ' + Math.round(Math.max(0, f.agl) * G.FT), (f.vel.y >= 0 ? '+' : '') + Math.round(f.vel.y * 196.85 / 10) * 10, w ? w.def.short + ' ' + w.count : ''].forEach((t, i) => x.fillText(t, R + 0.045 * k, y0 + ln * (i + 1.5)));
+    const e = f.euler(), hdg = ((-e.y * 57.2958) % 360 + 360) % 360, ty = cy - 0.128 * k, tw = 0.07 * k; x.textAlign = 'center'; F(0.85);
+    for (let d = Math.ceil((hdg - 14) / 5) * 5; d <= hdg + 14; d += 5) { const px = cx + (d - hdg) / 14 * tw, dd = ((d % 360) + 360) % 360; x.beginPath(); x.moveTo(px, ty); x.lineTo(px, ty + (d % 10 ? 0.4 : 0.7) * fs); x.stroke(); if (!(d % 10)) x.fillText(String(dd / 10).padStart(2, '0'), px, ty - fs * 0.6); }
+    x.beginPath(); x.moveTo(cx, ty + fs * 0.8); x.lineTo(cx - fs * 0.35, ty + fs * 1.4); x.lineTo(cx + fs * 0.35, ty + fs * 1.4); x.closePath(); x.stroke();
+    if (f.gear > 0.02 || f.flaps > 0.02) { x.fillText((f.gear > 0.99 ? 'GEAR ' : f.gear > 0.02 ? 'GEAR.. ' : '') + (f.flaps > 0.02 ? 'FLAP ' + Math.round(f.flaps * 100) : ''), cx, cy + 0.125 * k); }
+  }
+  // the game's own overlay: tapes and systems, then the map
+  function overlay(g, x, W, H, f, yaw) {
     // speed / altitude boxes
     const cy = H * 0.5, lx = W * 0.5 - Math.min(330, W * 0.3), rx = W * 0.5 + Math.min(330, W * 0.3);
     const boxed = (bx, by, txt, align) => {
@@ -142,6 +107,113 @@
     line('HULL ' + Math.max(0, Math.round(f.health)) + '%', f.health < 50 ? RED : GREEN);
     x.fillStyle = GREEN;
 
+  }
+  function mapOverlay(g, x, H, f, yaw) {
+    // minimap (heading-up)
+    const mr = 88, mcx = 108, mcy = H - 108, wd = g.world;
+    x.save(); x.shadowBlur = 0;
+    x.beginPath(); x.arc(mcx, mcy, mr, 0, 6.283); x.clip();
+    x.fillStyle = '#0b1218'; x.fillRect(mcx - mr, mcy - mr, mr * 2, mr * 2);
+    x.translate(mcx, mcy); x.rotate(yaw);
+    const range = g.mapRange, ppm = mr / range, s = ppm / wd.mapScale;
+    x.globalAlpha = 0.9;
+    x.drawImage(wd.mapCanvas, -wd.mx(f.pos.x) * s, -wd.mz(f.pos.z) * s, wd.mapCanvas.width * s, wd.mapCanvas.height * s);
+    x.globalAlpha = 1;
+    const wx = g.weather; // weather radar: green, amber and red by how hard it rains, grey for fog
+    if (wx && wx.active) wx.cells.forEach((c) => { const px = (c.x - f.pos.x) * ppm, pz = (c.z - f.pos.z) * ppm, R = c.R * ppm; if (Math.hypot(px, pz) > mr * 1.5 + R) return;
+      (c.k === 3 ? [[1, '205,215,225', 0.4]] : c.k === 1 ? [[0.95, '60,200,90', 0.42], [0.45, '235,205,60', 0.3]] : [[1, '60,200,90', 0.45], [0.72, '245,200,50', 0.55], [0.42, '240,60,45', 0.65]]).forEach((q) => { x.fillStyle = 'rgba(' + q[1] + ',' + (q[2] * c.fade).toFixed(2) + ')'; x.beginPath(); x.arc(px, pz, R * q[0], 0, 6.283); x.fill(); }); });
+    const dot = (wx, wz, c, r) => { x.fillStyle = c; x.beginPath(); x.arc((wx - f.pos.x) * ppm, (wz - f.pos.z) * ppm, r, 0, 6.283); x.fill(); };
+    G.AIRPORTS.forEach((a) => { x.fillStyle = '#e8edf2'; x.fillRect((a.x - f.pos.x) * ppm - 1.5, (a.z - 1800 - f.pos.z) * ppm, 3, Math.max(4, 3600 * ppm)); });
+    wd.sams.forEach((sm) => { if (sm.alive && Math.abs(sm.x - f.pos.x) < range && Math.abs(sm.z - f.pos.z) < range) dot(sm.x, sm.z, '#ff3b30', 3.2); });
+    if (g.mission && g.mission.phase === 'attack') g.mission.targets.forEach((t) => { if (t.alive) { x.strokeStyle = '#ffffff'; x.lineWidth = 1.2; x.beginPath(); x.arc((t.x - f.pos.x) * ppm, (t.z - f.pos.z) * ppm, 6, 0, 6.283); x.stroke(); } });
+    const rtbP = g.mission && g.mission.phase === 'rtb' ? g.mission.rtb : g.landNav ? g.landNav.rtb : null;
+    if (rtbP) { x.strokeStyle = '#6dff8f'; x.lineWidth = 2; x.beginPath(); x.arc((rtbP.x - f.pos.x) * ppm, (rtbP.z - f.pos.z) * ppm, 8, 0, 6.283); x.stroke(); }
+    if (range >= 30000) { x.fillStyle = '#e8edf2'; x.font = '10px Consolas, monospace'; x.textAlign = 'center'; G.CITIES.forEach((ct) => { if (ct.town) return; x.save(); x.translate((ct.x - f.pos.x) * ppm, (ct.z - f.pos.z) * ppm); x.rotate(-yaw); x.fillText(ct.name, 0, -8); x.restore(); }); }
+    g.traffic.forEach((t) => { if (t.model.visible) dot(t.model.position.x, t.model.position.z, '#ffffff', 2); });
+    { const D = G.DEVHOUSE, hx = (D.x - f.pos.x) * ppm, hy = (D.z - f.pos.z) * ppm; if (Math.hypot(hx, hy) < mr) { x.save(); x.translate(hx, hy); x.rotate(-yaw); x.fillStyle = '#ff5a7a'; x.beginPath(); x.moveTo(0, 5); x.bezierCurveTo(-9, -2, -4, -8, 0, -3); x.bezierCurveTo(4, -8, 9, -2, 0, 5); x.fill(); x.restore(); } } // home
+    g.missiles.forEach((m) => dot(m.pos.x, m.pos.z, '#ffe04a', 2.5));
+    (g.balloons || []).forEach((b) => { if (b.alive) dot(b.m.position.x, b.m.position.z, '#ffd24a', 2.4); });
+    (g.subs || []).forEach((s) => { if (s.alive && s.depth < 0.6) dot(s.m.position.x, s.m.position.z, s.friendly ? '#4ad8ff' : '#ff8a3a', 2.6); });
+    x.fillStyle = '#e8edf2'; x.fillRect((G.CARRIER.x - f.pos.x) * ppm - 2, (G.CARRIER.z - 166 - f.pos.z) * ppm, 4, Math.max(6, 332 * ppm));
+    if (g.impact) dot(g.impact.x, g.impact.z, AMBER, 2);
+    x.restore();
+    x.strokeStyle = GREEN; x.beginPath(); x.arc(mcx, mcy, mr, 0, 6.283); x.stroke();
+    x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(mcx, mcy - 7); x.lineTo(mcx - 5, mcy + 5); x.lineTo(mcx + 5, mcy + 5); x.closePath(); x.fill();
+    x.fillStyle = GREEN; x.textAlign = 'center'; x.fillText((range / 1000) + ' km', mcx, mcy + mr + 12);
+    // bearing to city / runway
+    const brg = (tx, tz, label, yy) => {
+      const b = (Math.atan2(tx - f.pos.x, -(tz - f.pos.z)) * 57.2958 + 360) % 360, d = Math.hypot(tx - f.pos.x, tz - f.pos.z);
+      x.textAlign = 'left'; x.fillText(label + ' ' + String(Math.round(b)).padStart(3, '0') + '° ' + (d / 1000).toFixed(1) + 'km', mcx + mr + 14, yy);
+    };
+    let nap = G.AIRPORTS[0], nd = 1e12; G.AIRPORTS.concat([{ name: 'Carrier', x: G.CARRIER.x, z: G.CARRIER.z - 1700 }]).forEach((a) => { const d = Math.hypot(a.x - f.pos.x, a.z - f.pos.z); if (d < nd) { nd = d; nap = a; } });
+    let nct = G.CITIES[0], ncd = 1e12; G.CITIES.forEach((ct) => { if (ct.town) return; const d = Math.hypot(ct.x - f.pos.x, ct.z - f.pos.z); if (d < ncd) { ncd = d; nct = ct; } });
+    brg(nct.x, nct.z, nct.name.toUpperCase(), H - 60); brg(nap.x, nap.z + 1700, 'RWY  ' + nap.name.toUpperCase(), H - 42);
+    if (wx && wx.active && f.pos.y < 20000) {
+      const a = wx.air, vis = a.sigma > 0 ? 3.912 / a.sigma : 1e9, k = a.cloud > 0.2 ? 'IN CLOUD' : a.kind === 'fog' ? 'FOG' : a.rain > 30 ? 'HEAVY RAIN' : a.rain > 1 ? 'RAIN' : '';
+      x.fillText('WIND ' + wx.windText(wx.wind).toUpperCase() + (k ? '  ·  ' + k : '') + (vis < 9500 ? '  ·  VIS ' + (vis < 1000 ? Math.round(vis / 50) * 50 + ' M' : (vis / 1000).toFixed(1) + ' KM') : ''), mcx + mr + 14, H - 24);
+    }
+  }
+  const GQ = [[0, 0], [0, 0], [0, 0], [0, 0]];
+  function glassQuad(g, cp) { const ck = g.model.userData.cockpit; g.model.updateMatrix(); ck.updateWorldMatrix(true, false); for (let i = 0; i < 4; i++) { _v.copy(cp.hud[i]).applyMatrix4(ck.matrixWorld).applyMatrix4(g.camera.matrixWorldInverse); if (_v.z > -0.05) return false; _v.applyMatrix4(g.camera.projectionMatrix); GQ[i][0] = (_v.x * 0.5 + 0.5) * g.W; GQ[i][1] = (-_v.y * 0.5 + 0.5) * g.H; } return true; }
+
+  G.drawHUD = function (g) {
+    const x = g.hctx, W = g.W, H = g.H, f = g.flight, e = f.euler();
+    const pitch = e.x, yaw = e.y, roll = e.z;
+    x.clearRect(0, 0, W, H);
+    x.lineWidth = 1.6; x.strokeStyle = GREEN; x.fillStyle = GREEN; x.font = '13px Consolas, monospace'; x.textBaseline = 'middle';
+    // (the dark halo that keeps the symbology readable over bright ground is a single CSS drop-shadow on the canvas,
+    // set in game.js: one GPU pass a frame instead of a blurred shadow behind each of several hundred strokes)
+    const pd = pitch * 57.3;
+    // From the pilot's seat the flight symbols are on the head-up display glass, and the rest is read off the panel. The F-35 has no such
+    // glass: its helmet shows the symbols everywhere, so it keeps the overlay, as does anyone who turns it on with J.
+    const cpt = g.view === 1 && g.model && g.model.userData.cp, real = !!cpt && !g.fullHud && g.spec.id !== 'f35', glass = real && cpt.hud && glassQuad(g, cpt);
+    if (glass) { x.save(); x.beginPath(); GQ.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.closePath(); x.clip(); }
+    const sym = !real || glass, inner10 = glass ? 0.03 : 0.05, outer10 = glass ? 0.062 : 0.13;
+
+    // pitch ladder (world-conformal)
+    if (sym) for (let p = -80; p <= 80; p += 10) {
+      if (Math.abs(p - pd) > 26) continue;
+      const pr = p / 57.3, inner = p === 0 ? 0.035 : inner10, outer = p === 0 ? 0.42 : outer10;
+      x.setLineDash(p < 0 ? [7, 5] : []);
+      for (let s = -1; s <= 1; s += 2) {
+        if (projDir(g, yaw + s * inner, pr, A) && projDir(g, yaw + s * outer, pr, B)) {
+          x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke();
+          if (p !== 0) { x.textAlign = s < 0 ? 'left' : 'right'; x.fillText(String(Math.abs(p)), B[0] - s * 4 + (s < 0 ? -26 : 26), B[1]); }
+        }
+      }
+    }
+    x.setLineDash([]);
+    // boresight
+    _d.set(0, 0, -1).applyQuaternion(f.q).multiplyScalar(5000).add(g.camera.position);
+    if (sym && proj(g, _d, A)) { x.beginPath(); x.moveTo(A[0] - 14, A[1]); x.lineTo(A[0] - 5, A[1]); x.lineTo(A[0], A[1] + 5); x.lineTo(A[0] + 5, A[1]); x.lineTo(A[0] + 14, A[1]); x.stroke(); }
+    // flight path marker
+    let fpm = false;
+    if (sym && f.V > 15) {
+      _d.copy(f.vel).normalize().multiplyScalar(5000).add(g.camera.position);
+      if (proj(g, _d, P)) {
+        fpm = true;
+        x.beginPath(); x.arc(P[0], P[1], 7, 0, 6.283); x.moveTo(P[0] - 7, P[1]); x.lineTo(P[0] - 20, P[1]); x.moveTo(P[0] + 7, P[1]); x.lineTo(P[0] + 20, P[1]); x.moveTo(P[0], P[1] - 7); x.lineTo(P[0], P[1] - 15); x.stroke();
+      }
+    }
+    if (glass) { glassData(g, x, GQ, g.H / 2 / Math.tan(g.camera.fov * 0.008727)); x.restore(); x.lineWidth = 1.6; x.font = '13px Consolas, monospace'; }
+    // bomb impact pipper
+    if (g.impact && g.ammoCount() > 0 && proj(g, g.impact, A)) {
+      x.strokeStyle = AMBER; x.fillStyle = AMBER;
+      if (fpm) { x.beginPath(); x.moveTo(P[0], P[1] + 8); x.lineTo(A[0], A[1] - 12); x.stroke(); }
+      x.beginPath(); x.arc(A[0], A[1], 12, 0, 6.283); x.stroke(); x.fillRect(A[0] - 1.5, A[1] - 1.5, 3, 3);
+      x.textAlign = 'left'; x.fillText((g.impactT).toFixed(1) + 's', A[0] + 17, A[1]);
+      x.strokeStyle = GREEN; x.fillStyle = GREEN;
+    }
+
+    // Moon marker for the rocket
+    if (g.spec.rocket && proj(g, G.MOON.pos, A)) {
+      x.strokeStyle = AMBER; x.fillStyle = AMBER; x.beginPath(); x.moveTo(A[0], A[1] - 14); x.lineTo(A[0] + 14, A[1]); x.lineTo(A[0], A[1] + 14); x.lineTo(A[0] - 14, A[1]); x.closePath(); x.stroke();
+      x.textAlign = 'center'; x.fillText('MOON ' + Math.max(0, f.moonDist / 1000).toFixed(f.moonDist < 20000 ? 1 : 0) + ' km', A[0], A[1] + 28);
+      x.strokeStyle = GREEN; x.fillStyle = GREEN;
+    }
+    if (!real) overlay(g, x, W, H, f, yaw);
+
+    const spec = g.spec;
     // warnings
     x.textAlign = 'center'; x.font = 'bold 22px Consolas, monospace';
     let wy = H * 0.26; const blink = (performance.now() % 500) < 300;
@@ -201,49 +273,7 @@
       }
       x.strokeStyle = GREEN; x.fillStyle = GREEN; x.lineWidth = 1.6; x.font = '13px Consolas, monospace';
     }
-    // minimap (heading-up)
-    const mr = 88, mcx = 108, mcy = H - 108, wd = g.world;
-    x.save(); x.shadowBlur = 0;
-    x.beginPath(); x.arc(mcx, mcy, mr, 0, 6.283); x.clip();
-    x.fillStyle = '#0b1218'; x.fillRect(mcx - mr, mcy - mr, mr * 2, mr * 2);
-    x.translate(mcx, mcy); x.rotate(yaw);
-    const range = g.mapRange, ppm = mr / range, s = ppm / wd.mapScale;
-    x.globalAlpha = 0.9;
-    x.drawImage(wd.mapCanvas, -wd.mx(f.pos.x) * s, -wd.mz(f.pos.z) * s, wd.mapCanvas.width * s, wd.mapCanvas.height * s);
-    x.globalAlpha = 1;
-    const wx = g.weather; // weather radar: green, amber and red by how hard it rains, grey for fog
-    if (wx && wx.active) wx.cells.forEach((c) => { const px = (c.x - f.pos.x) * ppm, pz = (c.z - f.pos.z) * ppm, R = c.R * ppm; if (Math.hypot(px, pz) > mr * 1.5 + R) return;
-      (c.k === 3 ? [[1, '205,215,225', 0.4]] : c.k === 1 ? [[0.95, '60,200,90', 0.42], [0.45, '235,205,60', 0.3]] : [[1, '60,200,90', 0.45], [0.72, '245,200,50', 0.55], [0.42, '240,60,45', 0.65]]).forEach((q) => { x.fillStyle = 'rgba(' + q[1] + ',' + (q[2] * c.fade).toFixed(2) + ')'; x.beginPath(); x.arc(px, pz, R * q[0], 0, 6.283); x.fill(); }); });
-    const dot = (wx, wz, c, r) => { x.fillStyle = c; x.beginPath(); x.arc((wx - f.pos.x) * ppm, (wz - f.pos.z) * ppm, r, 0, 6.283); x.fill(); };
-    G.AIRPORTS.forEach((a) => { x.fillStyle = '#e8edf2'; x.fillRect((a.x - f.pos.x) * ppm - 1.5, (a.z - 1800 - f.pos.z) * ppm, 3, Math.max(4, 3600 * ppm)); });
-    wd.sams.forEach((sm) => { if (sm.alive && Math.abs(sm.x - f.pos.x) < range && Math.abs(sm.z - f.pos.z) < range) dot(sm.x, sm.z, '#ff3b30', 3.2); });
-    if (g.mission && g.mission.phase === 'attack') g.mission.targets.forEach((t) => { if (t.alive) { x.strokeStyle = '#ffffff'; x.lineWidth = 1.2; x.beginPath(); x.arc((t.x - f.pos.x) * ppm, (t.z - f.pos.z) * ppm, 6, 0, 6.283); x.stroke(); } });
-    const rtbP = g.mission && g.mission.phase === 'rtb' ? g.mission.rtb : g.landNav ? g.landNav.rtb : null;
-    if (rtbP) { x.strokeStyle = '#6dff8f'; x.lineWidth = 2; x.beginPath(); x.arc((rtbP.x - f.pos.x) * ppm, (rtbP.z - f.pos.z) * ppm, 8, 0, 6.283); x.stroke(); }
-    if (range >= 30000) { x.fillStyle = '#e8edf2'; x.font = '10px Consolas, monospace'; x.textAlign = 'center'; G.CITIES.forEach((ct) => { if (ct.town) return; x.save(); x.translate((ct.x - f.pos.x) * ppm, (ct.z - f.pos.z) * ppm); x.rotate(-yaw); x.fillText(ct.name, 0, -8); x.restore(); }); }
-    g.traffic.forEach((t) => { if (t.model.visible) dot(t.model.position.x, t.model.position.z, '#ffffff', 2); });
-    { const D = G.DEVHOUSE, hx = (D.x - f.pos.x) * ppm, hy = (D.z - f.pos.z) * ppm; if (Math.hypot(hx, hy) < mr) { x.save(); x.translate(hx, hy); x.rotate(-yaw); x.fillStyle = '#ff5a7a'; x.beginPath(); x.moveTo(0, 5); x.bezierCurveTo(-9, -2, -4, -8, 0, -3); x.bezierCurveTo(4, -8, 9, -2, 0, 5); x.fill(); x.restore(); } } // home
-    g.missiles.forEach((m) => dot(m.pos.x, m.pos.z, '#ffe04a', 2.5));
-    (g.balloons || []).forEach((b) => { if (b.alive) dot(b.m.position.x, b.m.position.z, '#ffd24a', 2.4); });
-    (g.subs || []).forEach((s) => { if (s.alive && s.depth < 0.6) dot(s.m.position.x, s.m.position.z, s.friendly ? '#4ad8ff' : '#ff8a3a', 2.6); });
-    x.fillStyle = '#e8edf2'; x.fillRect((G.CARRIER.x - f.pos.x) * ppm - 2, (G.CARRIER.z - 166 - f.pos.z) * ppm, 4, Math.max(6, 332 * ppm));
-    if (g.impact) dot(g.impact.x, g.impact.z, AMBER, 2);
-    x.restore();
-    x.strokeStyle = GREEN; x.beginPath(); x.arc(mcx, mcy, mr, 0, 6.283); x.stroke();
-    x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(mcx, mcy - 7); x.lineTo(mcx - 5, mcy + 5); x.lineTo(mcx + 5, mcy + 5); x.closePath(); x.fill();
-    x.fillStyle = GREEN; x.textAlign = 'center'; x.fillText((range / 1000) + ' km', mcx, mcy + mr + 12);
-    // bearing to city / runway
-    const brg = (tx, tz, label, yy) => {
-      const b = (Math.atan2(tx - f.pos.x, -(tz - f.pos.z)) * 57.2958 + 360) % 360, d = Math.hypot(tx - f.pos.x, tz - f.pos.z);
-      x.textAlign = 'left'; x.fillText(label + ' ' + String(Math.round(b)).padStart(3, '0') + '° ' + (d / 1000).toFixed(1) + 'km', mcx + mr + 14, yy);
-    };
-    let nap = G.AIRPORTS[0], nd = 1e12; G.AIRPORTS.concat([{ name: 'Carrier', x: G.CARRIER.x, z: G.CARRIER.z - 1700 }]).forEach((a) => { const d = Math.hypot(a.x - f.pos.x, a.z - f.pos.z); if (d < nd) { nd = d; nap = a; } });
-    let nct = G.CITIES[0], ncd = 1e12; G.CITIES.forEach((ct) => { if (ct.town) return; const d = Math.hypot(ct.x - f.pos.x, ct.z - f.pos.z); if (d < ncd) { ncd = d; nct = ct; } });
-    brg(nct.x, nct.z, nct.name.toUpperCase(), H - 60); brg(nap.x, nap.z + 1700, 'RWY  ' + nap.name.toUpperCase(), H - 42);
-    if (wx && wx.active && f.pos.y < 20000) {
-      const a = wx.air, vis = a.sigma > 0 ? 3.912 / a.sigma : 1e9, k = a.cloud > 0.2 ? 'IN CLOUD' : a.kind === 'fog' ? 'FOG' : a.rain > 30 ? 'HEAVY RAIN' : a.rain > 1 ? 'RAIN' : '';
-      x.fillText('WIND ' + wx.windText(wx.wind).toUpperCase() + (k ? '  ·  ' + k : '') + (vis < 9500 ? '  ·  VIS ' + (vis < 1000 ? Math.round(vis / 50) * 50 + ' M' : (vis / 1000).toFixed(1) + ' KM') : ''), mcx + mr + 14, H - 24);
-    }
+    if (!real) mapOverlay(g, x, H, f, yaw);
     x.shadowBlur = 0;
   };
 })();
