@@ -210,7 +210,8 @@
     _sortClouds(cam) {
       const W = G.game.weather, D = this.cl; // storm clouds join the same batch and move with their storm
       if (W && (W.version !== this.clV || W.active)) { this.clV = W.version; D.length = 0; for (let i = 0; i < this.cl0.length; i++) D.push(this.cl0[i]);
-        W.cells.forEach((c) => { if (c.puffs) c.puffs.forEach((p) => D.push([c.x + p[0], p[1], c.z + p[2], p[3], p[4], p[5], p[6], p[7] * c.fade, p[8], p[9], 0, p[10], 0])); }); }
+        W.cells.forEach((c) => { if (!c.puffs) return; const dx = cam.x - c.x, dz = cam.z - c.z, l = Math.hypot(dx, dz) || 1, back = c.k === 2 && l > c.R * 1.6 && cam.y < c.top - 1500; // seen from the side and not too near, the far half of a storm is hidden behind the near half
+          c.puffs.forEach((p) => back && p[1] < c.top - 2200 && (p[0] * dx + p[2] * dz) / l < -0.1 * c.R && Math.abs(p[0] * dz - p[2] * dx) / l < 0.72 * c.R || D.push([c.x + p[0], p[1], c.z + p[2], p[3], p[4], p[5], p[6], p[7] * c.fade, p[8], p[9], 0, p[10], 0])); }); }
       this.cloudMesh.geometry.instanceCount = D.length; D.forEach((c) => { c[12] = (c[0] - cam.x) * (c[0] - cam.x) + (c[1] - cam.y) * (c[1] - cam.y) + (c[2] - cam.z) * (c[2] - cam.z); }); D.sort((a, b) => b[12] - a[12]);
       const A = this.cloudMesh.geometry.attributes, P = A.iP.array, C = A.iC.array, M = A.iM.array;
       for (let i = 0; i < D.length; i++) for (let k = 0; k < 4; k++) { P[i * 4 + k] = D[i][k]; C[i * 4 + k] = D[i][4 + k]; M[i * 4 + k] = D[i][8 + k]; }
