@@ -38,14 +38,14 @@
       this.rt = new T.WebGLRenderTarget(this.size, this.size, { depthTexture: dt, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
       const h = this.half; this.cam = new T.OrthographicCamera(-h, h, h, -h, 100, 6000); this.cam.layers.set(2);
       this.mat = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false });
-      FAR.tFar.value = dt; FAR.uFarPx.value = 1 / this.size; this.c = new T.Vector3(1e9, 0, 0); this.t = 0; this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+      FAR.tFar.value = dt; FAR.uFarPx.value = 1 / this.size; this.c = new T.Vector3(1e9, 0, 0); this.l = new T.Vector3(); this.t = 0; this.bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     }
     // re-drawn only when the view has moved on, or something in the city has changed
     update(dt, cam, fwd, on, dirty) {
       FAR.uFarOn.value = on && cam.y < 9000 ? 1 : 0; if (!FAR.uFarOn.value) { this.c.x = 1e9; return false; }
       this.t -= dt; const x = cam.x + fwd.x * 800, z = cam.z + fwd.z * 800;
-      if (!((Math.hypot(x - this.c.x, z - this.c.z) > 330) || (dirty && this.t <= 0))) return false;
-      this.t = 0.12; this.c.set(x, 0, z);
+      if (!((Math.hypot(x - this.c.x, z - this.c.z) > 330) || this.l.dot(G.SUN) < 0.99996 || (dirty && this.t <= 0))) return false; // the sun has moved by half a degree
+      this.t = 0.12; this.c.set(x, 0, z); this.l.copy(G.SUN);
       const c = this.cam, R = this.r, S = this.scene; c.position.copy(this.c).addScaledVector(G.SUN, 3000); c.up.set(0, 1, 0); c.lookAt(this.c); c.updateMatrixWorld(); c.updateProjectionMatrix();
       FAR.mFar.value.multiplyMatrices(this.bias, c.projectionMatrix).multiply(c.matrixWorldInverse.copy(c.matrixWorld).invert());
       const o = S.overrideMaterial, e = S.environment, rt = R.getRenderTarget(), au = R.shadowMap.autoUpdate, on0 = FAR.uFarOn.value;
@@ -87,6 +87,7 @@
           k += ckA(a.xy + r * vec2(0.2, 0.45), a.z) + ckA(a.xy + r * vec2(-0.4, -0.25), a.z);
           vec3 am = mix(vec3(1.14, 0.97, 0.7) * uCkP.z, vec3(2.6, 2.3, 1.78), k * 0.2) * (0.7 + 0.3 * dot(nonPerturbedNormal, uCkD)); // shade is filled by light off the walls, which is warmer than the sky
           reflectedLight.directDiffuse *= s; reflectedLight.directSpecular *= s; reflectedLight.indirectDiffuse *= am; reflectedLight.indirectSpecular *= am;
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.16, 0.22, 0.20) * uWx[${G.WX.S0}].w * (0.55 + 0.45 * k * 0.2); // floodlights, for flying at night
         }`);
     };
     mat.customProgramCacheKey = () => 'cabin|' + (fab || ''); mat.needsUpdate = true;

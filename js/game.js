@@ -6,7 +6,7 @@
 
   // ---------- save
   const SAVE_KEY = 'airboomber.v1';
-  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', lWhere: 0, lDist: 9000, best: {} };
+  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', tod: 'clock', dayLen: 24, clock: 9, lWhere: 0, lDist: 9000, best: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.owned) save = Object.assign(save, s); } catch (e) { /* no save */ }
   g.fullHud = !!save.fullHud;
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
@@ -56,13 +56,7 @@
   const camera = g.camera = new T.PerspectiveCamera(60, 1, 0.5, 3e7);
   const sky = G.makeSky(); sky.scale.setScalar(120); scene.add(sky);
   // ---------- space: stars, a curved Earth far below, and the Moon
-  const stars = (function () {
-    const p = [], r = G.rng(808);
-    for (let i = 0; i < 2600; i++) { const u = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - u * u); p.push(Math.cos(a) * s * 900, u * 900, Math.sin(a) * s * 900); }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-    const m = new T.Points(geo, new T.PointsMaterial({ color: 0xffffff, size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
-    m.frustumCulled = false; m.renderOrder = -9; scene.add(m); return m;
-  })();
+  const stars = G.Sky.makeStars(), moon = G.Sky.makeMoon(G.MOON.r); scene.add(stars, moon); moon.bake(renderer); let glowMat = null;
   (function buildGlobe() {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), img = x.createImageData(1024, 512);
     for (let j = 0; j < 512; j++) for (let i = 0; i < 1024; i++) {
@@ -83,33 +77,32 @@
     glow.material.onBeforeCompile = (sh) => { // the glow of the air is hidden behind rain and cloud like the sky is
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <project_vertex>', '#include <project_vertex>\nvGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <opaque_fragment>', 'if (uWx[0].x > 0.5) diffuseColor.a *= 1.0 - wxGet(normalize(vGw - cameraPosition) * 160000.0).y;\n#include <opaque_fragment>'); };
-    glow.position.copy(globe.position); glow.frustumCulled = false; scene.add(glow);
+    glowMat = glow.material; glowMat.userData.c = glowMat.color.clone(); glow.position.copy(globe.position); glow.frustumCulled = false; scene.add(glow);
   })();
-  (function buildMoon() {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), r = G.rng(1969);
-    x.fillStyle = '#9a9894'; x.fillRect(0, 0, 1024, 512);
-    for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(70,70,74,${0.25 + r() * 0.3})`; x.beginPath(); x.ellipse(r() * 1024, r() * 512, 30 + r() * 110, 20 + r() * 70, r() * 3, 0, 7); x.fill(); }
-    for (let i = 0; i < 900; i++) {
-      const cx = r() * 1024, cy = r() * 512, cr = 1.5 + r() * r() * 22;
-      x.fillStyle = 'rgba(60,60,62,0.35)'; x.beginPath(); x.arc(cx, cy, cr, 0, 7); x.fill();
-      x.strokeStyle = 'rgba(215,213,208,0.5)'; x.lineWidth = Math.max(1, cr * 0.15); x.beginPath(); x.arc(cx - cr * 0.12, cy - cr * 0.12, cr, 0, 7); x.stroke();
-    }
-    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-    const moon = new T.Mesh(new T.SphereGeometry(G.MOON.r, 96, 64), new T.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0, fog: false }));
-    moon.position.copy(G.MOON.pos); moon.frustumCulled = false; scene.add(moon); scene.environment = null;
-  })();
-  const envScene = new T.Scene(); envScene.add(G.makeSky(1.25));
-  const pm = new T.PMREMGenerator(renderer); const env = pm.fromScene(envScene, 0, 1, 5000).texture;
-  scene.environment = env;
+  const envScene = new T.Scene(), envSky = G.makeSky(1.25); envScene.add(envSky);
+  const pm = new T.PMREMGenerator(renderer), envRT = pm.fromScene(envScene, 0, 1, 5000); scene.environment = envRT.texture;
   // what the glass towers see: the same sky over streets and a ring of other buildings, so their facades have something to mirror
-  const cityEnv = (function () {
-    const es = new T.Scene(), r = G.rng(41), bx = new T.BoxGeometry(1, 1, 1); es.add(G.makeSky(1.25));
-    const gd = new T.Mesh(new T.CircleGeometry(900, 48), new T.MeshBasicMaterial({ color: 0x77787a, side: T.DoubleSide })); gd.rotation.x = -Math.PI / 2; gd.position.y = -42; es.add(gd);
-    for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = r.range(190, 520), h = 8 + r() * r() * 88, w = r.range(22, 50), m = new T.Mesh(bx, new T.MeshBasicMaterial({ color: new T.Color().setHSL(0.58, r() * 0.25, 0.38 + r() * 0.36) })); m.scale.set(w, h + 42, w); m.position.set(Math.cos(a) * d, (h - 42) / 2, Math.sin(a) * d); m.rotation.y = Math.floor(r() * 2) * 0.12; es.add(m); }
-    return pm.fromScene(es, 0.035, 1, 5000).texture;
-  })();
-  scene.add(new T.HemisphereLight(0xcfe2ff, 0x5a5644, 0.62));
-  const sun = new T.DirectionalLight(0xfff1dc, 3.2); sun.castShadow = true;
+  const cityScene = new T.Scene(), citySky = G.makeSky(1.25), cityMats = [], cityRT = (function () {
+    const es = cityScene, r = G.rng(41), bx = new T.BoxGeometry(1, 1, 1); es.add(citySky); const mk = (c, o) => { const m = new T.MeshBasicMaterial(Object.assign({ color: c }, o)); m.userData.c = m.color.clone(); cityMats.push(m); return m; };
+    const gd = new T.Mesh(new T.CircleGeometry(900, 48), mk(0x77787a, { side: T.DoubleSide })); gd.rotation.x = -Math.PI / 2; gd.position.y = -42; es.add(gd);
+    for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = r.range(190, 520), h = 8 + r() * r() * 88, w = r.range(22, 50), m = new T.Mesh(bx, mk(new T.Color().setHSL(0.58, r() * 0.25, 0.38 + r() * 0.36))); m.scale.set(w, h + 42, w); m.position.set(Math.cos(a) * d, (h - 42) / 2, Math.sin(a) * d); m.rotation.y = Math.floor(r() * 2) * 0.12; es.add(m); }
+    return pm.fromScene(es, 0.035, 1, 5000);
+  })(), cityEnv = cityRT.texture;
+  // Reflections are redrawn when the sun has moved enough to change the colours, one of the two pictures a frame, into the
+  // same textures. They are stored at an even brightness; the light level itself is a number in the shaders, so it moves smoothly.
+  const refl = { el: 40, ax: SUNAZ(), step: 0 };
+  function SUNAZ() { return Math.atan2(G.Sky.sun.x, G.Sky.sun.z); }
+  function reflections() {
+    const K = G.Sky, into = (sc, sig, rt) => { const f = pm._allocateTargets; pm._allocateTargets = () => rt; pm.fromScene(sc, sig, 1, 5000); pm._allocateTargets = f; };
+    if (!refl.step) { const d = Math.abs(K.el - refl.el), t = Math.abs(Math.sin((SUNAZ() - refl.ax) / 2)) * 114; if (d < (K.day < 1 && K.el > -15 ? 2.5 : 14) && t < 25) return; refl.el = K.el; refl.ax = SUNAZ(); refl.step = 2; }
+    const lv = Math.max(K.level, 1e-3), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    if (refl.step === 2) { envSky.material.uniforms.gain.value = 1.25 / lv; into(envScene, 0, envRT); }
+    else { citySky.material.uniforms.gain.value = 1.25 / lv; cityMats.forEach((m) => { const c = m.userData.c; m.color.setRGB(c.r * K.amb[0] / lv, c.g * K.amb[1] / lv, c.b * K.amb[2] / lv); }); into(cityScene, 0.035, cityRT); }
+    refl.step--; renderer.shadowMap.autoUpdate = au;
+  }
+  const hemi = new T.HemisphereLight(0xcfe2ff, 0x5a5644, 0.62), hemiS = hemi.color.clone(), hemiG = hemi.groundColor.clone(); scene.add(hemi);
+  const beam = G.Sky.makeBeam(); scene.add(beam);
+  const sun = new T.DirectionalLight(0xfff1dc, 3.2), sunBase = sun.color.clone(); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 1200; sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
 
@@ -239,7 +232,7 @@
   }
   let hShown = '';
   function toHangar() {
-    g.state = 'hangar'; G.Story.clear(); g.weather.off_(); if (document.pointerLockElement) document.exitPointerLock();
+    g.state = 'hangar'; G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft();
@@ -315,6 +308,7 @@
     if (code === 'KeyJ') { g.fullHud = save.fullHud = !save.fullHud; persist(); msg(g.fullHud ? 'Cockpit overlay on' : 'Cockpit overlay off: read the panel and the head-up display'); }
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
+    if (code === 'KeyK') skipTime();
     if (code === 'KeyT') { const m = G.WX.MODES; save.weather = m[(m.findIndex((q) => q[0] === save.weather) + 1) % m.length][0]; persist(); msg('Weather set to ' + m.find((q) => q[0] === save.weather)[1].toLowerCase()); setWeather(save.weather); }
     if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
@@ -403,6 +397,7 @@
     $('mAssist').value = String(save.assist); $('mFlares').checked = save.flareRefill;
     $('rTime').value = String(save.rTime); $('rCity').innerHTML = e.map((c, i) => `<option value="${i}">${c.name}</option>`).join(''); $('rCity').value = String(save.rCity); $('rDef').checked = save.rDef;
     $('lWhere').innerHTML = landSites().map((n, i) => `<option value="${i}">${n}</option>`).join(''); $('lWhere').value = String(save.lWhere); $('lDist').value = String(save.lDist);
+    ['rowTod', 'rowDay'].forEach((q) => $(q).classList.toggle('hidden', md === 'story')); $('tod').value = save.tod; $('dayLen').value = String(save.dayLen); $('tod').options[0].textContent = 'Clock (now ' + String(Math.floor(save.clock % 24)).padStart(2, '0') + ':' + String(Math.floor(save.clock % 1 * 60)).padStart(2, '0') + ')';
     $('rowWx').classList.toggle('hidden', md === 'story'); // the story brings its own weather
     let brief = '', best = '', why = ''; G.Story.menu();
     if (md === 'story') brief = G.Story.brief();
@@ -432,13 +427,14 @@
   document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   const bind = (id, key, num, chk) => { $(id).onchange = (e) => { save[key] = chk ? e.target.checked : num ? +e.target.value : e.target.value; persist(); modeUI(); }; };
   $('weather').innerHTML = opts(G.WX.MODES, save.weather); bind('weather', 'weather');
+  $('tod').innerHTML = opts([['clock', 'Clock keeps running']].concat(G.Sky.PHASES.map((q) => [q[0], q[1]])), save.tod); bind('tod', 'tod'); $('dayLen').innerHTML = opts([[12, '12 minutes'], [24, '24 minutes'], [48, '48 minutes'], [120, '2 hours'], [1440, 'Real time'], [0, 'Stopped']], save.dayLen); bind('dayLen', 'dayLen', true);
   bind('freeStart', 'freeStart'); bind('mCities', 'mCities', true); bind('mLevel', 'mLevelSel', true); bind('mTarget', 'mTarget', true); bind('mAssist', 'assist', true); bind('mFlares', 'flareRefill', false, true);
   bind('rTime', 'rTime', true); bind('rCity', 'rCity', true); bind('rDef', 'rDef', false, true); bind('lWhere', 'lWhere', true); bind('lDist', 'lDist', true);
   function startGame(md) {
     if (g.state === 'hangar' && $('btnStart').disabled) return;
     g.mode = md;
     if (md === 'story') { const fresh = g.state === 'hangar' && $('storyFrom').value === 'new'; $('storyFrom').value = 'cp'; G.Story.start(fresh); return; }
-    if (md === 'mission') startMission(); else if (md === 'rush') startRush(); else if (md === 'landing') startLanding(); else startFlight(save.freeStart === 'air');
+    setClock(); if (md === 'mission') startMission(); else if (md === 'rush') startRush(); else if (md === 'landing') startLanding(); else startFlight(save.freeStart === 'air');
     setWeather(save.weather);
   }
   // new weather for this flight, placed round the action: the airport when landing, the city when attacking, otherwise the start
@@ -1035,18 +1031,37 @@
     }
     finishCamera(dt, f.pos);
   }
+  // the time of day: moves the sun and the moon, and sets every light by them
+  function daylight(dt, hdr, space) {
+    const K = G.Sky; K.update(dt, camera, g.weather, G.fx, !!g.spec.rocket, hdr); reflections();
+    const h = renderer.getDrawingBufferSize(_v2).y, px = Math.max(0.7, h / 1080), a = K.amb, l = K.light, su = stars.material.uniforms; scene.fog.color.copy(K.U.uFogD.value);
+    hemi.color.setRGB(hemiS.r * a[0], hemiS.g * a[1], hemiS.b * a[2]); hemi.groundColor.setRGB(hemiG.r * a[0], hemiG.g * a[1], hemiG.b * a[2]); sun.color.setRGB(sunBase.r * l[0], sunBase.g * l[1], sunBase.b * l[2]); glowMat.color.setRGB(glowMat.userData.c.r * a[0], glowMat.userData.c.g * a[1], glowMat.userData.c.b * a[2]); glowMat.opacity = 0.16 * (1 - K.U.uIn.value);
+    su.on.value = Math.max(K.dark * (1 - 0.3 * K.moonUp), G.smoothstep(0.35, 1, space)); su.space.value = space; su.px.value = px; su.time.value = g.time % 1000; stars.visible = su.on.value > 0.004; if (stars.visible) stars.turn(K.lst);
+    moon.set(camera.position, !!g.spec.rocket, space, K.sun); su.mr.value = g.spec.rocket ? Math.asin(Math.min(1, moon.matrix.getMaxScaleOnAxis() * moon.R / moon.position.distanceTo(camera.position))) : moon.ang;
+    const lu = g.world.lampMesh.material.uniforms; lu.px.value = px; lu.foc.value = h / (2 * Math.tan(camera.fov * 0.008727)); lu.time.value = g.time % 1000; lu.dens.value = Math.max((g.fogBase || 0.000042) * 0.6 * (1 - space), K.inside * K.inside * 0.011);
+    const b = 1 + 5 * K.lamps, nm = G.navMats; nm.red.color.setRGB(1 * b, 0.02 * b, 0.01 * b); nm.green.color.setRGB(0.016 * b, 1 * b, 0.09 * b); nm.white.color.setRGB(b, b, b); nm.beacon.color.setRGB(1 * b, 0.03 * b, 0.014 * b);
+    // landing lamps: on with the gear down, once it is getting dark
+    const f = g.flight, k = f && !g.spec.rocket && f.gear > 0.9 && g.state === 'fly' ? K.lamps * clamp(1 - f.agl / 260, 0, 1) : 0; beam.visible = k > 0.01;
+    if (beam.visible) { _a.set(0, 0, -1).applyQuaternion(f.q); const hv = Math.hypot(_a.x, _a.z) || 1, d = 30 + f.agl * 5, L = 70 + f.agl * 4, x = f.pos.x + _a.x / hv * (d + L * 0.3), z = f.pos.z + _a.z / hv * (d + L * 0.3); beam.position.set(x, Math.max(g.world.groundHeight(x, z), G.SEA) + 0.14, z); beam.rotation.y = Math.atan2(-_a.x, -_a.z) + Math.PI; beam.scale.set(26 + f.agl * 0.9, 1, L); beam.material.uniforms.k.value = k; }
+    if ((g.clockT = (g.clockT || 0) - dt) <= 0) { g.clockT = 0.25; const t = K.text(); if ($('clock').textContent !== t) $('clock').textContent = t; if (g.mode !== 'story') save.clock = K.hours % (24 * 365); if ((g.clockS = (g.clockS || 0) + 1) % 40 === 0) persist(); }
+  }
+  // set the clock for a new flight
+  function setClock() {
+    const K = G.Sky, p = K.PHASES.find((q) => q[0] === save.tod); K.ff = 0; K.lutEl = 99; K.hours = p ? Math.floor((save.clock || 0) / 24) * 24 + p[2] : save.clock; K.rate = save.dayLen > 0 ? 24 / (save.dayLen * 60) : 0;
+  }
+  function skipTime() { if (g.mode === 'story') { msg('The story keeps its own time'); return; } msg('Moving on to ' + G.Sky.skip().toLowerCase()); }
   // the rest of the picture follows the camera: sky, haze, sun, shadows, weather. at: what the shadows are centred on
   function finishCamera(dt, at) {
     const fx = G.fx;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    const K = G.Sky, hdr = !!(g.post && eff().post), space = G.smoothstep(14000, 75000, camera.position.y); daylight(dt, hdr, space);
     const cpg = g.model.userData.cp; if (cpg && cpg.glass) cpg.glass.uniforms.sunV.value.copy(G.SUN).transformDirection(camera.matrixWorldInverse); // sun glint on the canopy
-    sky.position.copy(camera.position); stars.position.copy(camera.position);
-    const space = G.smoothstep(14000, 75000, camera.position.y);
-    sky.material.uniforms.space.value = space; stars.material.opacity = G.smoothstep(0.35, 1, space);
-    scene.fog.density = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000);
+    sky.position.copy(camera.position);
+    sky.material.uniforms.space.value = space;
+    const clear = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000); scene.fog.density = Math.max(clear, K.inside * K.inside * 0.011); // in the thick of a cloud you see about 150 m
     sun.position.copy(at).addScaledVector(G.SUN, 500); sun.target.position.copy(at);
     const far = g.farShadow; if (far) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
-    g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, scene.fog.density, !!(g.post && eff().post), eff().fx);
+    g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, clear, hdr, eff().fx);
     fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, scene.fog, clamp(g.world.groundHeight(at.x, at.z), G.SEA, 0));
   }
 

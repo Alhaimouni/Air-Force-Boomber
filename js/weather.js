@@ -12,14 +12,16 @@
   // ---------- shader side
   // U[0]: number of cells, how deep the camera is inside a cloud, output exponent, haze density. Then three per cell:
   // centre x, z, radius, kind | absorption below, absorption in cloud, cloud base (or fog top), cloud top | shade, brightness below, at the top, lightning
-  const NU = 4 + MAX * 3, U = Array.from({ length: NU }, () => new T.Vector4()), WU = { value: U }, SC = T.ShaderChunk;
-  // last three: rows that turn a direction from the eye into a place on the screen
+  const NU = 4 + MAX * 3, NA = NU + 5, U = Array.from({ length: NA }, () => new T.Vector4()), WU = { value: U }, SC = T.ShaderChunk;
+  // three rows that turn a direction from the eye into a place on the screen; then five numbers for the time of day (see js/sky.js)
   U[0].z = 1;
   const GX = 80, GY = 45, GZ = 24, COLS = 8, D0 = 40, D1 = 160000, fl = (v) => v.toFixed(1); // the grid of points, packed as a sheet of 8 x 3 tiles, one per distance; fog has a second such sheet above the first
   const grid = new T.WebGLRenderTarget(GX * COLS, GY * GZ / COLS * 2, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
   const WT = { value: [grid.texture] }; // in a list, because three.js copies a bare texture for each material
   SC.common += `
-    uniform vec4 uWx[${NU}]; uniform sampler2D uWxT[1]; float gWx = 1.0; vec4 gWv; bool gWd = false; bool wxNF = false;
+    uniform vec4 uWx[${NA}]; uniform sampler2D uWxT[1]; float gWx = 1.0; vec4 gWv; bool gWd = false; bool wxNF = false;
+    // the colour of distant haze: warm towards a low sun, blue away from it
+    vec3 hazeAt(vec3 c, vec3 d){ vec4 a = uWx[${NU + 1}], b = uWx[${NU + 2}]; float k = (d.x * a.w + d.z * b.w) / max(length(d), 1e-3); return max(c + a.rgb * k + b.rgb * k * k, 0.0); }
     // how much sunlight reaches a point: dark under storm clouds, untouched above them
     float wxShade(vec3 p){
       float s = 1.0; int n = int(uWx[0].x);
@@ -46,7 +48,7 @@
         float c0 = t0, c1 = t1; if (B.y > 0.0) { float rc = mix(0.55, 1.0, uWx[0].y) / 0.84, rs = 1.0 / (rc * rc); a *= rs; b *= rs; c = (c + 1.0) * rs - 1.0; q = b * b - a * c; if (q <= 0.0) { c0 = c1 = 0.0; } else { q = sqrt(q); c0 = max((-b - q) / a, 0.0); c1 = min((-b + q) / a, 1.0); } }
         if (B.y > 0.0 && c1 > c0) { if (d.y > 0.0) { c0 = max(c0, tb); c1 = min(c1, tt); } else { c0 = max(c0, tt); c1 = min(c1, tb); } if (c1 > c0) cld = B.y * L * WXI(c0, c1) * ck; }
         float up = clamp((ro.y + d.y * (c0 + min(c1, c0 + 400.0 / L)) * 0.5 - B.z) / max(B.w - B.z, 1.0), 0.0, 1.0);
-        lum += low * (C.y + C.w * 0.3) + cld * (mix(C.y * 0.75, C.z, up * up) + C.w * 0.5); mid += (low + cld) * (l1 > l0 ? l0 : c0); tau += low + cld; }
+        lum += low * (C.y + C.w * 0.3) + cld * (mix(C.y * 0.75, C.z, up * up) + C.w * 0.5); mid += low * l0 + cld * c0; tau += low + cld; }
       if (tau < 1e-4) return vec3(0.0); return vec3(lum / tau, 1.0 - exp(-tau), mid / tau * L); }
     // the same answer from the grid, for a point d away from the eye: brightness x hiding, hiding, distance (km) x hiding, sunlight reaching the point
     vec4 wxGet(vec3 d){
@@ -75,7 +77,8 @@
   SC.fog_pars_vertex = SC.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogW;');
   SC.fog_vertex = SC.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogW = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;');
   SC.fog_pars_fragment = SC.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogW;');
-  SC.fog_fragment = SC.fog_fragment.replace(/#endif\s*$/, '\n\tif (uWx[0].x > 0.5) { if (!gWd) gWv = wxGet(vFogW); vec3 wxp = wxSee(gWv); if (wxp.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, fogColor, wxp, uWx[0].z); }\n#endif');
+  SC.fog_fragment = SC.fog_fragment.replace('#ifdef USE_FOG', '#ifdef USE_FOG\n\tvec3 hazeC = hazeAt(fogColor, vFogW);').replace('gl_FragColor.rgb, fogColor, fogFactor', 'gl_FragColor.rgb, hazeC, fogFactor').replace(/#endif\s*$/, '\n\tif (uWx[0].x > 0.5) { if (!gWd) gWv = wxGet(vFogW); vec3 wxp = wxSee(gWv); if (wxp.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, hazeC, wxp, uWx[0].z); }\n#endif');
+  SC.envmap_physical_pars_fragment = SC.envmap_physical_pars_fragment.replace(/\* envMapIntensity/g, `* envMapIntensity * uWx[${NU}].x`); // reflections follow the light level
   SC.lights_fragment_end += `
     #ifdef USE_FOG
       if (uWx[0].x > 0.5) { gWv = wxGet(vFogW); gWd = true; gWx = gWv.w; reflectedLight.directDiffuse *= gWx; reflectedLight.directSpecular *= gWx * gWx; float wa = 0.38 + 0.62 * gWx; reflectedLight.indirectDiffuse *= wa; reflectedLight.indirectSpecular *= wa; }
@@ -266,14 +269,15 @@
     // call once the camera has its final place for the frame
     frame(dt, camera, pxA, density, post, quality) {
       const p = camera.position, n = this.cells.length, on = p.y < 60000, V = this.view; if (dt > 0) this.camV.copy(p).sub(this.cam).multiplyScalar(1 / dt); const jump = this.camV.lengthSq() > 9e6; this.cam.copy(p);
+      const bright = 1 / Math.max(0.05, Math.min(1, G.Sky.level * 1.4)); // a flash is as strong by night as by day, so against a dark sky it lights up far more
       this.at(p.x, p.y, p.z, V); U[0].set(n, Math.max(V.cloud, V.under), post ? 1 : 0.4545, density);
       for (let i = 0; i < n; i++) { const c = this.cells[i], k = c.fade; U[1 + i * 3].set(c.x, c.z, c.R, c.k); U[2 + i * 3].set(c.sig * k * (c.k < 3 ? 1.25 : 1.4), c.sc * k, c.base, c.top);
-        U[3 + i * 3].set(c.shade * k, c.k === 3 ? 0.95 + 0.4 * smoothstep(c.base - 60, c.base + 200, p.y) : c.k === 2 ? 0.3 : 0.5, c.k === 2 ? 1.25 : 1.15, c.flash); }
+        U[3 + i * 3].set(c.shade * k, c.k === 3 ? 0.95 + 0.4 * smoothstep(c.base - 60, c.base + 200, p.y) : c.k === 2 ? 0.3 : 0.5, c.k === 2 ? 1.25 : 1.15, c.flash * bright); }
       if (n) fillGrid(G.game.renderer, camera, this.cells.some((c) => c.k === 3));
       const m = this.rain, rk = on && !jump ? clamp(Math.sqrt(V.rain / 60), 0, 1) : 0; m.visible = rk > 0.04;
       if (m.visible) { // drops fall at 9 m/s in the moving air; what you see is their motion past the camera while the eye's shutter is open
         const u = m.material.uniforms, a = this.amb, vx = a.x * 1.3 - this.camV.x, vy = -9 - this.camV.y, vz = a.z * 1.3 - this.camV.z, o = u.off.value, v = Math.hypot(vx, vy, vz), ex = Math.min(0.02, 2.8 / v);
-        ['x', 'y', 'z'].forEach((q, i) => { const e = o[q] + [vx, vy, vz][i] * dt; o[q] = e - Math.floor(e / BOX) * BOX; }); u.streak.value.set(vx, vy, vz).multiplyScalar(ex); u.px.value = pxA; u.col.value.set(0.5, 0.55, 0.6, 0.2 + 0.14 * rk); m.geometry.instanceCount = Math.floor(DROPS * rk * clamp(quality, 0.4, 1));
+        ['x', 'y', 'z'].forEach((q, i) => { const e = o[q] + [vx, vy, vz][i] * dt; o[q] = e - Math.floor(e / BOX) * BOX; }); u.streak.value.set(vx, vy, vz).multiplyScalar(ex); u.px.value = pxA; const la = G.Sky.amb; u.col.value.set(0.5 * la[0], 0.55 * la[1], 0.6 * la[2], 0.2 + 0.14 * rk); m.geometry.instanceCount = Math.floor(DROPS * rk * clamp(quality, 0.4, 1));
       }
       G.WX.glass.value.set(clamp(V.rain / 25, 0, 1), this.now % 1000, clamp(this.camV.length() / 80, 0, 1));
     }
@@ -287,5 +291,5 @@
     }
     windText(w) { w = w || this.amb; const s = Math.hypot(w.x, w.z); return s < 0.5 ? 'calm' : String(Math.round((Math.atan2(-w.x, w.z) * 57.2958 + 360) % 360 / 10) * 10 || 360).padStart(3, '0') + '° ' + Math.round(s * G.KTS) + ' kt'; }
   }
-  G.WX = { u: WU, t: WT, glass: { value: new T.Vector3() }, MODES, MAX, Weather, PUFFS: 135 };
+  G.WX = { u: WU, t: WT, S0: NU, sky: U.slice(NU), glass: { value: new T.Vector3() }, MODES, MAX, Weather, PUFFS: 135 };
 })();

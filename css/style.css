@@ -11,6 +11,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #topbar { position: fixed; top: 12px; right: 18px; z-index: 6; text-align: right; font-family: Consolas, monospace; pointer-events: none; text-shadow: 0 1px 3px #000; }
 #money { display: block; font-size: 26px; font-weight: 700; color: #ffd75a; }
 #sortie { font-size: 13px; color: #b9c6d2; }
+#clock { display: block; font-size: 14px; color: #ffe2a8; margin-top: 2px; white-space: pre; }
+body:has(#hangar:not(.hidden)) #clock { display: none; }
 #msgs { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .msg { padding: 6px 16px; background: rgba(8, 12, 16, 0.62); border-left: 3px solid #6dff8f; font-family: Consolas, monospace; font-size: 15px; transition: opacity 0.7s, transform 0.7s; white-space: nowrap; }
 .msg.cash { border-color: #ffd75a; color: #ffe58a; font-weight: 700; }

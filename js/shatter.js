@@ -15,7 +15,7 @@
       this.O = at('iO', 4); this.V = at('iV', 4); this.S = at('iS', 4); this.C = at('iC', 3); this.O.array.fill(-1e6); g.instanceCount = n;
       this.mat = new T.ShaderMaterial({
         transparent: true, depthWrite: false, side: T.DoubleSide, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
-        uniforms: { now: { value: 0 }, px: { value: 0.001 }, sun: { value: G.SUN } },
+        uniforms: { now: { value: 0 }, px: { value: 0.001 }, sun: { value: G.SUN }, uWx: G.WX.u },
         vertexShader: `#include <common>
           #include <logdepthbuf_pars_vertex>
           attribute vec4 iO; attribute vec4 iV; attribute vec4 iS; attribute vec3 iC; uniform float now; uniform float px;
@@ -43,9 +43,9 @@
             #include <logdepthbuf_fragment>
             vec3 v = normalize(vW - cameraPosition), n = normalize(vN); if (dot(n, v) > 0.0) n = -n;
             vec3 r = reflect(v, n); float f = 0.12 + 0.88 * pow(1.0 - abs(dot(n, v)), 4.0);
-            vec3 sky = r.y > 0.0 ? mix(vec3(0.55, 0.7, 0.88), vec3(0.12, 0.27, 0.6), pow(r.y, 0.5)) : vec3(0.1, 0.1, 0.095);
+            vec3 lk = uWx[${G.WX.S0 + 4}].rgb, sky = uWx[${G.WX.S0 + 3}].rgb * (r.y > 0.0 ? mix(vec3(0.55, 0.7, 0.88), vec3(0.12, 0.27, 0.6), pow(r.y, 0.5)) : vec3(0.1, 0.1, 0.095));
             float gl = pow(max(dot(r, sun), 0.0), 220.0);
-            vec3 c = sky * (0.2 + f) + (vCol * 0.5 + vec3(0.05, 0.09, 0.09)) * 0.7 + vec3(1.0, 0.93, 0.8) * gl * 16.0;
+            vec3 c = sky * (0.2 + f) + (vCol * 0.5 + vec3(0.05, 0.09, 0.09)) * 0.7 * uWx[${G.WX.S0 + 3}].rgb + lk * vec3(1.0, 0.93, 0.8) * gl * 16.0;
             float a = clamp(0.38 + f * 0.6 + gl, 0.0, 1.0) * vA;
             gl_FragColor = vec4(c * a, a);
             #include <tonemapping_fragment>

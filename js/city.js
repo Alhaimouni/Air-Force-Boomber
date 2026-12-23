@@ -812,7 +812,7 @@
     const sh = new T.Shape();
     for (let i = 0; i < 96; i++) { const p = G.cityEdge(city, i / 96 * 6.2832, 130); if (i) sh.lineTo(p[0] - city.x, p[1] - city.z); else sh.moveTo(p[0] - city.x, p[1] - city.z); }
     const geo = new T.ShapeGeometry(sh); geo.rotateX(Math.PI / 2);
-    const base = new T.Mesh(geo, G.sunShadow(new T.MeshStandardMaterial({ color: col, roughness: 0.95, side: T.DoubleSide })));
+    const base = new T.Mesh(geo, G.sunShadow(G.lampLit(new T.MeshStandardMaterial({ color: col, roughness: 0.95, side: T.DoubleSide }))));
     base.position.set(city.x, 0.04, city.z); base.receiveShadow = true; parent.add(base);
   }
   function landmarkAt(slabs, def, cx, cz, sz) {

@@ -138,8 +138,8 @@
 
   // ---------- shared detail: paint and panel lines, navigation lights, pilot, pitot, external stores
   G.navMats = {
-    red: new T.MeshBasicMaterial({ color: 0xff2a1a, fog: false, toneMapped: false }), green: new T.MeshBasicMaterial({ color: 0x22ff55, fog: false, toneMapped: false }),
-    white: new T.MeshBasicMaterial({ color: 0xffffff, fog: false, toneMapped: false }), beacon: new T.MeshBasicMaterial({ color: 0xff3020, fog: false, toneMapped: false })
+    red: new T.MeshBasicMaterial({ color: 0xff2a1a, fog: true, toneMapped: false }), green: new T.MeshBasicMaterial({ color: 0x22ff55, fog: true, toneMapped: false }),
+    white: new T.MeshBasicMaterial({ color: 0xffffff, fog: true, toneMapped: false }), beacon: new T.MeshBasicMaterial({ color: 0xff3020, fog: true, toneMapped: false })
   };
   function decorate(m, spec, opt, info) {
     const detail = !opt || opt.detail || !opt.noCockpit, lights = detail || (opt && opt.lights), big = spec.span > 22;
