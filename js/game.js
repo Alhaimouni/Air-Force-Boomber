@@ -8,6 +8,7 @@
   const SAVE_KEY = 'airboomber.v1';
   let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', lWhere: 0, lDist: 9000, best: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.owned) save = Object.assign(save, s); } catch (e) { /* no save */ }
+  g.fullHud = !!save.fullHud;
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
   if (!save.paint || typeof save.paint !== 'object') save.paint = {};
   if (!save.best || typeof save.best !== 'object') save.best = {};
@@ -309,6 +310,7 @@
       if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + f.vfe + ' kt', 'bad'); }
       else msg('Flaps ' + (f.flapsTarget >= 1 ? 'full — landing' : f.flapsTarget > 0 ? 'half — take-off' : 'up'));
     }
+    if (code === 'KeyJ') { g.fullHud = save.fullHud = !save.fullHud; persist(); msg(g.fullHud ? 'Cockpit overlay on' : 'Cockpit overlay off: read the panel and the head-up display'); }
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
     if (code === 'KeyT') { const m = G.WX.MODES; save.weather = m[(m.findIndex((q) => q[0] === save.weather) + 1) % m.length][0]; persist(); msg('Weather set to ' + m.find((q) => q[0] === save.weather)[1].toLowerCase()); setWeather(save.weather); }
@@ -998,9 +1000,9 @@
       g.headY += (clamp((f.nz - 1) * 0.006, -0.012, 0.04) - g.headY) * Math.min(1, dt * 5);
       g.headX = (g.headX || 0) + (clamp(-f.beta * 0.25 + (f.w ? f.w.z * 0.006 : 0), -0.03, 0.03) - (g.headX || 0)) * Math.min(1, dt * 4);
       camera.position.set(e[0] + g.headX + (Math.random() - 0.5) * shake * 0.03, e[1] - g.headY + (Math.random() - 0.5) * shake * 0.03, e[2]).applyQuaternion(mq).add(g.model.position);
-      _q.setFromAxisAngle(Y, g.camYaw); _q2.setFromAxisAngle(X, g.camPitch);
+      _q.setFromAxisAngle(Y, g.camYaw); _q2.setFromAxisAngle(X, clamp(g.camPitch - (s.span > 22 ? 0.17 : 0.12), -1.45, 1.45)); // a pilot's resting gaze takes in the top of the panel
       camera.quaternion.copy(mq).multiply(_q).multiply(_q2);
-      camera.fov = clamp(72 * Math.sqrt(g.zoom), 30, 100); camera.near = 0.04;
+      camera.fov = clamp(64 * Math.sqrt(g.zoom), 28, 100); camera.near = 0.04;
     } else if (g.state === 'dead' && g.deadCam) {
       // after a building strike the camera hangs back on the line the aircraft flew in on (known to be clear air) and
       // slowly pulls away and up, so the fire and any collapse stay in view instead of the view circling into a wall
@@ -1188,6 +1190,7 @@
   const elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
     const cp = g.model && g.model.userData.cockpit; g.world.view(camera);
+    if (cp && cp.visible && g.view === 1) g.cabin.update(cp, g.model.userData.cp.light, camera, eff().shadows);
     if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
     if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
     if (cp && cp.visible && g.view === 1) {
@@ -1245,7 +1248,7 @@
   setTimeout(() => {
     G.fx = new G.FX(scene);
     g.world = new G.World(scene, cityEnv);
-    const post = new G.Post(renderer, scene, bootGfx.aa ? 4 : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene);
+    const post = new G.Post(renderer, scene, bootGfx.aa ? 4 : 0); g.post = post.ok ? post : null; g.farShadow = new G.FarShadow(renderer, scene); g.cabin = new G.CabinLight(renderer);
     g.weather = new G.WX.Weather(scene, g.world);
     g.weather.onHit = () => { G.fx.flash = 1; G.fx.shake = Math.max(G.fx.shake, 0.8); G.audio.explosion(20, 0.5); msg('Lightning strike — the metal skin carried it round you', 'bad'); };
     spawnTraffic(); spawnNaval(); spawnBalloons();
