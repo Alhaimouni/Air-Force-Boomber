@@ -942,7 +942,7 @@
     if (ud.legs) { m.position.y += A.dy; if (A.dip) { _q.setFromAxisAngle(X, -A.dip); m.quaternion.multiply(_q); } } // strut travel and brake dive
     if (ud.stores && g.ammo && g.ammo.length) { const a = g.ammo[0], left = Math.ceil(a.count / a.max * ud.stores.length); ud.stores.forEach((b, i) => { b.visible = i < left; }); }
     (ud.flames || []).forEach((fl) => { fl.visible = f.ab > 0.03; const k = f.ab * (0.85 + Math.random() * 0.3); fl.scale.set(1, 1, Math.max(0.05, k)); });
-    if (g.state !== 'fly') return;
+    fx.cone.visible = false; if (g.state !== 'fly') return;
     if (s_rocket(g) && f.ab > 0.05) {
       const rho = G.atmosphere(f.pos.y).rho;
       ud.engines.forEach((en) => {
@@ -981,16 +981,14 @@
       g.gearWarn = !f.onGround && f.gearTarget < 1 && f.agl < 240 && f.vel.y < -1 && kias < 230 && f.throttle < 0.5 && g.time > 6;
     }
     if (f.pos.y > 7500 && f.rpm > 0.3) eng.forEach((en) => { const p = world(en, 8); fx.trail(p.x, p.y, p.z, 4, 0.4, 8); });
-    else if (f.rpm > 0.75 && Math.random() < 0.3) eng.forEach((en) => { const p = world(en, 2); fx.smoke.spawn(p.x, p.y, p.z, 0, 0, 0, 1.2, 1.5, 7, 0.2, 0.2, 0.2, 0.1, 0, 0); });
-    if (f.nz > 5.5 || (g.audioTransonic > 0.4)) ud.tips.forEach((tp) => { const p = world(tp); fx.trail(p.x, p.y, p.z, 1.2, 0.35, 0.7); });
-    if (g.audioTransonic > 0.3) { // condensation cone
-      for (let i = 0; i < 3; i++) {
-        const a = Math.random() * 6.283, r = g.spec.span * 0.33;
-        _a.set(Math.cos(a) * r, Math.sin(a) * r * 0.8, g.spec.length * 0.12).applyQuaternion(f.q).add(f.pos);
-        fx.smoke.spawn(_a.x, _a.y, _a.z, f.vel.x * 0.97, f.vel.y * 0.97, f.vel.z * 0.97, 0.13, g.spec.span * 0.25, g.spec.span * 0.6, 1, 1, 1, 0.3 * g.audioTransonic, 0, 0);
-      }
+    // laid evenly along the whole path since the last frame, so that it is a line and not a row of balls
+    const along = (p, step, put) => { const n = clamp(Math.ceil(f.V * dt / step), 1, 12), x = p.x, y = p.y, z = p.z; for (let i = 0; i < n; i++) { const t = i / n * dt; put(x - f.vel.x * t, y - f.vel.y * t, z - f.vel.z * t); } };
+    if (f.nz > 5.5) ud.tips.forEach((tp) => along(world(tp), 0.7, (x, y, z) => fx.trail(x, y, z, 0.45, 0.07, 0.7)));
+    if (!cockpit) fx.vapour(m, g.spec, clamp((g.audioTransonic - 0.3) / 0.7, 0, 1)); // condensation cone; it stands behind the pilot, out of sight from the cockpit
+    if (f.health < 60) { // a damaged engine trails a thin line of dark smoke, narrow enough that the aircraft stays in sight
+      along(world(eng[0], 1), 1.6, (x, y, z) => fx.smoke.spawn(x, y, z, 0, 1, 0, 1.8, 0.8, 5, 0.2, 0.19, 0.18, 0.4, 0.2, -0.5));
+      if (f.health < 35) { const p = world(eng[0], 0.5); fx.flame(p.x, p.y, p.z, 1.6, f.vel.x * 0.9, f.vel.y * 0.9, f.vel.z * 0.9); }
     }
-    if (f.health < 60 && Math.random() < 0.6) { const p = world(eng[0]); fx.darkTrail(p.x, p.y, p.z, 3); if (f.health < 35) fx.flame(p.x, p.y, p.z, 3); }
     if (f.onGround && f.V > 20 && f.surface !== 'paved' && Math.random() < 0.5) fx.smoke.spawn(f.pos.x, f.pos.y - g.spec.gearH + 0.5, f.pos.z, 0, 2, 0, 2, 3, 14, 0.5, 0.45, 0.35, 0.35, 0.5, 0);
   }
 
