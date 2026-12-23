@@ -232,7 +232,7 @@
   }
   let hShown = '';
   function toHangar() {
-    g.state = 'hangar'; G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
+    g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft();
@@ -310,7 +310,6 @@
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
     if (code === 'KeyK') skipTime();
-    if (code === 'KeyT') { const m = G.WX.MODES; save.weather = m[(m.findIndex((q) => q[0] === save.weather) + 1) % m.length][0]; persist(); msg('Weather set to ' + m.find((q) => q[0] === save.weather)[1].toLowerCase()); setWeather(save.weather); }
     if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
