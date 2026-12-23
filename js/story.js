@@ -104,7 +104,7 @@
       if (s.type === 'reach' || s.type === 'photo') s.pts.forEach((p) => S.props.push(column(p[0], p[2], s.type === 'photo' ? 0xffc341 : 0x39ff8a, s.type === 'photo' ? 26 : 60)));
       if (s.type === 'destroy') { const ct = G.CITIES.find((q) => q.name === s.city), all = api.ensureSites(ct, s.n); S.targets = all.sort((a, b) => hyp(a.x - f.pos.x, a.z - f.pos.z) - hyp(b.x - f.pos.x, b.z - f.pos.z)).slice(0, s.n); S.left = S.targets.length; S.targets.forEach((t) => { t.cool = 6 + Math.random() * 10; }); g.hotCity = s.city; g.landNav = { phase: 'attack', targets: S.targets }; }
       if (s.type === 'gens') { buildCore(); S.targets = core.gens; S.left = core.gens.filter((q) => q.alive).length; g.hotCity = 'LANTERN'; g.landNav = { phase: 'attack', targets: S.targets }; }
-      if (s.type === 'core') { buildCore(); g.hotCity = 'LANTERN'; S.targets = [{ x: D.core.x, z: D.core.z, get alive() { return !!core && core.alive; } }]; g.landNav = { phase: 'attack', targets: S.targets }; }
+      if (s.type === 'core') { buildCore(); core.up = false; g.hotCity = 'LANTERN'; S.targets = [{ x: D.core.x, z: D.core.z, get alive() { return !!core && core.alive; } }]; g.landNav = { phase: 'attack', targets: S.targets }; }
       if (s.type === 'sub') { const q = S.sub = g.subs[1]; q.alive = true; q.t = 70; q.m.rotation.set(0, 0, 0); }
       if (s.type === 'chase') { S.v = S.v || this.strake(); }
       if (s.type === 'land') this.landMark();
@@ -171,6 +171,7 @@
       // stealth: the radar slowly makes you out when you climb above the hills
       if (s.under && s.type !== 'evade') { const up = f.agl > s.under; if (S.st > 6) S.meter = clamp(S.meter + (up ? 0.16 + (f.agl - s.under) / 2500 : -0.12) * dt, 0, 1);
         if (S.meter >= 1) { S.meter = 0.5; S.alerts++; api.msg('Radar has you — get low', 'bad'); const q = this.site('Brackhollow'); if (q) api.launchMissile(q); if (S.alerts === 1) radio.say([['HADDAD', 'They see you! Get down between the hills.']]); } }
+      if (g.ammo.length > 1 && (S.targets || s.type === 'sub') && !g.ammoCount()) { const i = g.ammo.findIndex((q) => q.count > 0 && !q.def.nuke); if (i >= 0) { g.weaponIdx = i; api.msg('Selected ' + g.ammo[i].def.name); } } // the rack is empty: take the next one
       if (g.ammo.length && (S.targets || s.type === 'sub') && g.ammo.every((a) => a.count <= 0)) { S.reload += dt; if (S.reload > 7) { S.reload = 0; g.ammo.forEach((a) => { a.count = a.max; }); api.msg('Bombs reloaded', ''); } }
       let ok = false;
       if (s.type === 'takeoff') ok = !f.onGround && f.agl > 90;
@@ -250,6 +251,7 @@
       if (front && px > 40 && px < W - 40 && py > 40 && py < H - 40) { const s = 12 + Math.sin(performance.now() * 0.006) * 2; x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s, py); x.lineTo(px, py + s); x.lineTo(px - s, py); x.closePath(); x.stroke(); x.fillText(lab, px, py - s - 9); }
       else { const r = Math.min(W, H) * 0.36, ax = W / 2 + Math.cos(ang) * r, ay = H / 2 + Math.sin(ang) * r; x.save(); x.translate(ax, ay); x.rotate(ang); x.beginPath(); x.moveTo(-10, -9); x.lineTo(8, 0); x.lineTo(-10, 9); x.stroke(); x.restore(); x.fillText(lab, ax, ay + 24); }
       if (m.drop && g.impact && hyp(g.impact.x - m.x, g.impact.z - m.z) < 60 && performance.now() % 300 < 190) { x.fillStyle = '#ffc341'; x.font = 'bold 20px Consolas, monospace'; x.fillText('RELEASE', W / 2, H * 0.62); }
+      if (g.view === 1 && !g.fullHud && g.spec.id !== 'f35') return; // the bare cockpit view has no map to put a ring on
       const R = g.mapRange, k = 88 / R, yaw = f.euler().y; let mx = (m.x - f.pos.x) * k, mz = (m.z - f.pos.z) * k; const c = Math.cos(yaw), s = Math.sin(yaw), rx = mx * c - mz * s, rz = mx * s + mz * c, l = hyp(rx, rz), q = l > 82 ? 82 / l : 1; x.strokeStyle = m.c; x.beginPath(); x.arc(108 + rx * q, H - 108 + rz * q, 6, 0, 6.283); x.stroke();
     },
     // straight after the picture is drawn: the recon camera takes a real photograph of it

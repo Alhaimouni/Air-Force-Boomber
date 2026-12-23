@@ -38,7 +38,7 @@
         ],
         outro: [
           { d: 6, music: 'dark', cam: ['on', 'me', [18, 5, 26], [12, 3.4, 18], 44], say: [['OWEIS', 'My name is Samir Oweis. I built LANTERN. It is not broken, pilot. Somebody has stolen it.']] },
-          { d: 7, look: 'glitch', cam: ['orbit', sam('Corvessa', 1), 52, 12, 3.6, 4.1, 40], ev: [[0, 'glitch', 0.6]], say: [['STRAKE', 'This is Colonel Strake. The sky is closed. Whatever flies without my word, falls.'], ['ROOK', 'Strake? He taught us both to fly.']] }
+          { d: 7, look: 'glitch', cam: ['orbit', sam('Zahrium', 1), 52, 12, 3.6, 4.1, 40], ev: [[0, 'glitch', 0.6]], say: [['STRAKE', 'This is Colonel Strake. The sky is closed. Whatever flies without my word, falls.'], ['ROOK', 'Strake? He taught us both to fly.']] }
         ]
       },
       { // 2
@@ -131,16 +131,16 @@
       },
       { // 7
         name: 'Heavy weather', plane: 'b1', from: 5, weather: 'rain', toward: 'Zahrium', level: 3, reward: 240000,
-        about: 'Five batteries round Zahrium cover the road to the Core. Take the B-1B in low and break them all in one flight.',
+        about: 'Four batteries round Zahrium cover the road to the Core. Take the B-1B in low and break them all in one flight.',
         bonus: [['hull', 40, 'Finish with the hull at 40% or better'], ['time', 720, 'Finish in under 12 minutes']],
         intro: [
           { d: 6, music: 'tense', look: 'cold', cam: ['on', 'me', [-50, 6, -44], [-38, 11, -34], 42], card: card(7, 'Heavy weather', 'Qasmira Intl. Bomb load: 84 + 24 + 24.') },
-          { d: 6, cam: ['pan', [-4200, 420, 45800], [-3000, 520, 46600], [600, 260, 50000], [600, 300, 50000], 46, 40], say: [['HADDAD', 'Zahrium. Five batteries in a ring. While they stand, nobody gets near the Core.']] },
+          { d: 6, cam: ['pan', [-4200, 420, 45800], [-3000, 520, 46600], [600, 260, 50000], [600, 300, 50000], 46, 40], say: [['HADDAD', 'Zahrium. Four batteries in a ring. While they stand, nobody gets near the Core.']] },
           { d: 6, cut: true, cam: ['on', 'me', [24, 4, -34], [18, 6, -26], 42], say: [['ROOK', 'I asked for the seat next to you. They said I would talk too much.'], ['HADDAD', 'You are flying cover, Rook. Stay between them and Kestrel.']] }
         ],
         steps: [
           { type: 'takeoff', text: 'Take off', hint: 'Full throttle for the afterburners. Rotate at 170 kt.', wing: 'typhoon' },
-          { type: 'destroy', city: 'Zahrium', n: 5, text: 'Break the ring round Zahrium', hint: 'She turns wide. Line up early and drop several.', music: 'action', kill: true, radio: [['ROOK', 'Zahrium in sight. That is a lot of radar.']], mid: [['ROOK', 'One down!'], ['STRAKE', 'You would burn a city to save it?'], ['HADDAD', 'The batteries are outside the city, Colonel. We checked. You did not.'], ['ROOK', 'Missile on you! I am drawing it off!']], then: 'rook', done: [['ROOK', 'I am hit. Engine is gone. Kestrel, finish it for me.'], ['HADDAD', 'Rook has ejected. We see a parachute. We see a parachute!']] },
+          { type: 'destroy', city: 'Zahrium', n: 4, text: 'Break the ring round Zahrium', hint: 'She turns wide. Line up early and drop several.', music: 'action', kill: true, radio: [['ROOK', 'Zahrium in sight. That is a lot of radar.']], mid: [['ROOK', 'One down!'], ['STRAKE', 'You would burn a city to save it?'], ['HADDAD', 'The batteries are outside the city, Colonel. We checked. You did not.'], ['ROOK', 'Missile on you! I am drawing it off!']], then: 'rook', done: [['ROOK', 'I am hit. Engine is gone. Kestrel, finish it for me.'], ['HADDAD', 'Rook has ejected. We see a parachute. We see a parachute!']] },
           { type: 'land', at: [4, 5], text: 'Land at Zahrium Intl', hint: 'The field lies just west of the city.', music: 'sad', radio: [['HADDAD', 'Zahrium has opened its runway. They want to thank the one who did this.']] }
         ],
         outro: [{ d: 8, music: 'sad', look: 'warm', cam: ['on', 'me', [44, 10, 40], [30, 7, 28], 42], say: [['HADDAD', 'They found him. Broken leg, terrible mood. He says you flew it like a bus.'], ['NARR', 'There was one flight left to make.']] }]
