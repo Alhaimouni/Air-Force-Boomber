@@ -31,8 +31,8 @@
     x.beginPath(); x.moveTo(cx, ty + fs * 0.8); x.lineTo(cx - fs * 0.35, ty + fs * 1.4); x.lineTo(cx + fs * 0.35, ty + fs * 1.4); x.closePath(); x.stroke();
     if (f.gear > 0.02 || f.flaps > 0.02) { x.fillText((f.gear > 0.99 ? 'GEAR ' : f.gear > 0.02 ? 'GEAR.. ' : '') + (f.flaps > 0.02 ? 'FLAP ' + Math.round(f.flaps * 100) : ''), cx, cy + 0.125 * k); }
   }
-  // the game's own overlay: tapes and systems, then the map
-  function overlay(g, x, W, H, f, yaw) {
+  // the game's own overlay: speed, height and heading (cockpit view only)
+  function tapes(g, x, W, H, f, yaw) {
     // speed / altitude boxes
     const cy = H * 0.5, lx = W * 0.5 - Math.min(330, W * 0.3), rx = W * 0.5 + Math.min(330, W * 0.3);
     const boxed = (bx, by, txt, align) => {
@@ -65,8 +65,9 @@
     x.restore();
     x.beginPath(); x.moveTo(W / 2, ty + 16); x.lineTo(W / 2 - 6, ty + 26); x.lineTo(W / 2 + 6, ty + 26); x.closePath(); x.stroke();
     x.textAlign = 'center'; x.fillText(String(Math.round(hdg)).padStart(3, '0') + '°', W / 2, ty + 38);
-
-    // status block (bottom right)
+  }
+  // the aircraft's controls and stores, bottom right: gear, flaps, brakes, throttle, weapon, flares, fuel, hull (both views)
+  function systems(g, x, W, H, f) {
     const bx = W - 250, by = H - 150, spec = g.spec;
     x.textAlign = 'left'; x.font = '14px Consolas, monospace';
     const hasAB = spec.thrustAB > 0, thr = Math.round((hasAB ? Math.min(f.throttle / 0.9, 1) : f.throttle) * 100);
@@ -175,8 +176,10 @@
     x.lineWidth = 1.6; x.strokeStyle = GREEN; x.fillStyle = GREEN; x.font = '13px Consolas, monospace'; x.textBaseline = 'middle';
     // (the dark halo that keeps the symbology readable over bright ground is a single CSS drop-shadow on the canvas,
     // set in game.js: one GPU pass a frame instead of a blurred shadow behind each of several hundred strokes)
-    // From outside the aircraft the picture stays clean: only incoming missiles are marked. Everything else is read in the cockpit view (V).
+    // From outside the aircraft the picture stays clean: the map, the aircraft's controls, and incoming missiles.
+    // Flight lines, speed, height, bomb aim and target markers are read in the cockpit view (V).
     if (g.view !== 1) {
+      systems(g, x, W, H, f); x.font = '13px Consolas, monospace'; mapOverlay(g, x, H, f, yaw);
       if (!g.missiles.length) return;
       if (performance.now() % 500 < 300) { x.textAlign = 'center'; x.font = 'bold 22px Consolas, monospace'; x.fillStyle = RED; x.fillText(MISSILE, W / 2, H * 0.26); x.font = '13px Consolas, monospace'; }
       missileArrows(g, x, W, H); return;
@@ -229,7 +232,7 @@
       x.textAlign = 'center'; x.fillText('MOON ' + Math.max(0, f.moonDist / 1000).toFixed(f.moonDist < 20000 ? 1 : 0) + ' km', A[0], A[1] + 28);
       x.strokeStyle = GREEN; x.fillStyle = GREEN;
     }
-    if (!real) overlay(g, x, W, H, f, yaw);
+    if (!real) { tapes(g, x, W, H, f, yaw); systems(g, x, W, H, f); }
 
     const spec = g.spec;
     // warnings

@@ -6,9 +6,10 @@
 
   // ---------- save
   const SAVE_KEY = 'airboomber.v1';
-  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', tod: 'clock', dayLen: 24, clock: 9, lWhere: 0, lDist: 9000, best: {} };
+  let save = { money: 0, owned: ['f16', 'a320'], sandbox: false, last: 0, defence: true, startAp: 0, startCity: 0, mLevel: 1, mLevelSel: 0, mTarget: -1, assist: 2, flareRefill: true, paint: {}, mode: 'free', freeStart: 'rw', mCities: 1, rTime: 180, rCity: 0, rDef: false, weather: 'random', tod: 'clock', dayLen: 24, clock: 9, lights: null, lWhere: 0, lDist: 9000, best: {} };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.owned) save = Object.assign(save, s); } catch (e) { /* no save */ }
   g.fullHud = !!save.fullHud;
+  if (!save.lights) save.lights = G.Lights.fresh();
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
   if (!save.paint || typeof save.paint !== 'object') save.paint = {};
   if (!save.best || typeof save.best !== 'object') save.best = {};
@@ -288,6 +289,7 @@
     if (g.state === 'hangar') {
       if (target && target.type === 'range' && code.startsWith('Arrow')) return; // the arrows move the slider in focus
       if (wing.open && wing.key(code)) return;
+      if (code === 'KeyL') { G.Lights.press(code, save.lights, hModel, 1); persist(); return; }
       if (code === 'ArrowLeft') $('btnPrev').click(); if (code === 'ArrowRight') $('btnNext').click(); if (code === 'Enter' && !$('btnStart').disabled && !(target && /^(SELECT|BUTTON|INPUT|SUMMARY)$/.test(target.tagName))) $('btnStart').click();
       const mi = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code); if (mi >= 0) setMode(MODES[mi]);
       return;
@@ -305,11 +307,11 @@
       if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + f.vfe + ' kt', 'bad'); }
       else msg('Flaps ' + (f.flapsTarget >= 1 ? 'full — landing' : f.flapsTarget > 0 ? 'half — take-off' : 'up'));
     }
-    if (g.view !== 1 && (code === 'KeyJ' || code === 'KeyN')) { msg('The map and flight data are in the cockpit view. Press V'); return; }
+    if (g.view !== 1 && code === 'KeyJ') { msg('The full flight data is in the cockpit view. Press V'); return; }
     if (code === 'KeyJ') { g.fullHud = save.fullHud = !save.fullHud; persist(); msg(g.fullHud ? 'Cockpit overlay on' : 'Cockpit overlay off: read the panel and the head-up display'); }
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
-    if (code === 'KeyK') skipTime();
+    { const t = G.Lights.press(code, save.lights, g.model, f.gear); if (t) { msg(t); persist(); } }
     if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
@@ -1038,16 +1040,16 @@
     moon.set(camera.position, !!g.spec.rocket, space, K.sun); su.mr.value = g.spec.rocket ? Math.asin(Math.min(1, moon.matrix.getMaxScaleOnAxis() * moon.R / moon.position.distanceTo(camera.position))) : moon.ang;
     const lu = g.world.lampMesh.material.uniforms; lu.px.value = px; lu.foc.value = h / (2 * Math.tan(camera.fov * 0.008727)); lu.time.value = g.time % 1000; lu.dens.value = Math.max((g.fogBase || 0.000042) * 0.6 * (1 - space), K.inside * K.inside * 0.011);
     const b = 1 + 5 * K.lamps, nm = G.navMats; nm.red.color.setRGB(1 * b, 0.02 * b, 0.01 * b); nm.green.color.setRGB(0.016 * b, 1 * b, 0.09 * b); nm.white.color.setRGB(b, b, b); nm.beacon.color.setRGB(1 * b, 0.03 * b, 0.014 * b);
-    // landing lamps: on with the gear down, once it is getting dark
-    const f = g.flight, k = f && !g.spec.rocket && f.gear > 0.9 && g.state === 'fly' ? K.lamps * clamp(1 - f.agl / 260, 0, 1) : 0; beam.visible = k > 0.01;
+    // the player's own lights, and the pool of light the landing lamps throw on the ground once it is getting dark
+    const f = g.flight, sw = save.lights, own = g.model.userData.lamps; if (f) G.Lights.frame(g.model, sw, navT, K.lamps, Math.min(1, K.level), f.gear, h, camera.fov);
+    const k = f && own && sw.on && sw.land && (f.gear > 0.97 || own.fixed) && g.state === 'fly' ? K.lamps * clamp(1 - f.agl / 260, 0, 1) : 0; beam.visible = k > 0.01;
     if (beam.visible) { _a.set(0, 0, -1).applyQuaternion(f.q); const hv = Math.hypot(_a.x, _a.z) || 1, d = 30 + f.agl * 5, L = 70 + f.agl * 4, x = f.pos.x + _a.x / hv * (d + L * 0.3), z = f.pos.z + _a.z / hv * (d + L * 0.3); beam.position.set(x, Math.max(g.world.groundHeight(x, z), G.SEA) + 0.14, z); beam.rotation.y = Math.atan2(-_a.x, -_a.z) + Math.PI; beam.scale.set(26 + f.agl * 0.9, 1, L); beam.material.uniforms.k.value = k; }
     if ((g.clockT = (g.clockT || 0) - dt) <= 0) { g.clockT = 0.25; const t = K.text(); if ($('clock').textContent !== t) $('clock').textContent = t; if (g.mode !== 'story') save.clock = K.hours % (24 * 365); if ((g.clockS = (g.clockS || 0) + 1) % 40 === 0) persist(); }
   }
   // set the clock for a new flight
   function setClock() {
-    const K = G.Sky, p = K.PHASES.find((q) => q[0] === save.tod); K.ff = 0; K.lutEl = 99; K.hours = p ? Math.floor((save.clock || 0) / 24) * 24 + p[2] : save.clock; K.rate = save.dayLen > 0 ? 24 / (save.dayLen * 60) : 0;
+    const K = G.Sky, p = K.PHASES.find((q) => q[0] === save.tod); K.lutEl = 99; K.hours = p ? Math.floor((save.clock || 0) / 24) * 24 + p[2] : save.clock; K.rate = save.dayLen > 0 ? 24 / (save.dayLen * 60) : 0;
   }
-  function skipTime() { if (g.mode === 'story') { msg('The story keeps its own time'); return; } msg('Moving on to ' + G.Sky.skip().toLowerCase()); }
   // the rest of the picture follows the camera: sky, haze, sun, shadows, weather. at: what the shadows are centred on
   function finishCamera(dt, at) {
     const fx = G.fx;
@@ -1278,7 +1280,7 @@
       const s = G.AIRCRAFT[hIdx], e = 1 - Math.exp(-dt * 5);
       if (hGo) { hAng += (hGo[0] - hAng) * e; hPitch += (hGo[1] - hPitch) * e; if (Math.abs(hGo[0] - hAng) < 0.004) hGo = null; } else if (!hDrag && !wing.open) hAng += dt * 0.09;
       hTgtTo.set(hOff.x, s.gearH * (s.rocket ? 0.9 : 1.05) + hOff.y, hOff.z); hTgt.lerp(hTgtTo, e); hDist += ((Math.max(s.span, s.length) * (s.length > 26 ? 1.24 : 1.1) + 7) * hZoom * hDistK - hDist) * Math.min(1, e * 1.6);
-      hangar.look(hTgt, hAng, hPitch, hDist); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
+      hangar.look(hTgt, hAng, hPitch, hDist); G.Lights.frame(hModel, save.lights, navT, 0.35, 0.8, 1, renderer.getDrawingBufferSize(_v2).y, hcam.fov); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
     } else if (g.state === 'cine') { updateCine(dt); renderWorld(); }
     else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); G.Story.afterRender(); }
     else if (g.state === 'pause') { if (now - pauseR > 250) { pauseR = now; renderWorld(); } } // nothing moves while paused: redraw four times a second, not sixty

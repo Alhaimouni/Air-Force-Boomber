@@ -309,7 +309,7 @@
     }
     ud.legs = []; ud.oleoD = o.r * 0.42; ud.gearArm = Math.abs(o.nz - o.mz);
     const brakeMat = ud.brakeMat = new T.MeshStandardMaterial({ color: 0x3a3d41, metalness: 0.7, roughness: 0.45, emissive: 0xff3a05, emissiveIntensity: 0 }); brakeMat.userData.noPaint = true;
-    const lampMat = ud.lampMat = new T.MeshBasicMaterial({ color: 0x30343a, fog: false, toneMapped: false }), doorMat = o.door || K.paint(0x8a9096);
+    const lampMat = ud.lampMat = new T.MeshBasicMaterial({ color: 0x30343a, fog: false, toneMapped: false }); lampMat.userData.noPaint = true; const doorMat = o.door || K.paint(0x8a9096);
     const TIRE = new Map(), tire = (r) => { if (TIRE.has(r)) return TIRE.get(r); const p = [[0.62, -0.2], [0.8, -0.27], [0.95, -0.24], [0.995, -0.13], [0.972, -0.125], [0.972, -0.09], [1, -0.085], [1, -0.02], [0.972, -0.015], [0.972, 0.015], [1, 0.02], [1, 0.085], [0.972, 0.09], [0.972, 0.125], [0.995, 0.13], [0.95, 0.24], [0.8, 0.27], [0.62, 0.2]].map((q) => new T.Vector2(q[0] * r, q[1] * r)); const tg = new T.LatheGeometry(p, 26); tg.rotateZ(Math.PI / 2); TIRE.set(r, tg); return tg; };
     roots.forEach((q, qi) => {
       const { x, z, r, dbl, nose, L, fold } = q, off = x - q.rx, root = new T.Group(); root.position.set(q.rx, q.y, z); g.add(root);
