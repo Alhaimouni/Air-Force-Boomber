@@ -607,14 +607,14 @@
           .replace('#include <color_fragment>', `#include <color_fragment>
             float sDist = length(vWp - cameraPosition), sFade = uAmp / (1.0 + sDist * 0.00016);
             vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = mat2(0.80, 0.60, -0.60, 0.80) * p * 0.029 + uTime * vec2(0.021, -0.017);
-            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2 + w1.rg * 0.5), w3 = texture2D(tDet, q3 + w2.rg * 0.35), wl = texture2D(tDet, p * 0.00017 + 0.6);
+            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3 + w1.r * 0.6), wl = texture2D(tDet, p * 0.00017 + 0.6);
             float ph1 = dot(p, vec2(0.0168, 0.0126)) + uTime * 0.9 + w1.r * 5.0, ph2 = dot(p, vec2(-0.0235, 0.0404)) + uTime * 1.3 + w1.g * 4.0;
             vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032 + (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
             float depth = (0.5 - shore) * 24.0; // metres of water
             depth = p.x * p.x > 9.1e9 || p.y * p.y > 9.1e9 ? 20.0 : max(depth, 0.0);
             diffuseColor.rgb *= 0.72 + 0.56 * wl.r; diffuseColor.rgb = mix(mix(vec3(0.075, 0.16, 0.15), vec3(0.10, 0.30, 0.29), smoothstep(2000.0, 6000.0, p.x)), diffuseColor.rgb, smoothstep(0.0, 9.0, depth));
             float open = max(smoothstep(2000.0, 6000.0, p.x), smoothstep(74000.0, 80000.0, max(abs(p.x), abs(p.y)))); sFade *= mix(0.45, 1.0, open); // lakes and rivers lie calmer than the sea
-            float cap = open * smoothstep(0.68, 0.84, w1.r * 0.45 + w2.g * 0.35 + (sin(ph1) * 0.5 + 0.5) * 0.28 + (wl.g - 0.5) * 0.3) * smoothstep(0.42, 0.7, w3.r) * clamp(1.3 - sDist * 0.00022, 0.0, 1.0) * uAmp;
+            float cap = open * smoothstep(0.68, 0.84, w1.r * 0.45 + w2.g * 0.35 + (sin(ph1) * 0.5 + 0.5) * 0.28 + (wl.g - 0.5) * 0.3) * smoothstep(0.44, 0.62, w3.g * 0.45 + w2.r * 0.35 + w1.g * 0.2) * clamp(1.3 - sDist * 0.00022, 0.0, 1.0) * uAmp;
             float surf = (1.0 - smoothstep(0.5, 2.6, depth + (w2.r - 0.5) * 2.2 + sin(uTime * 0.55 + w1.r * 12.0) * 0.5)) * (0.45 + 0.55 * w3.g) * open;
             cap = clamp(max(cap * 0.8, surf * 0.8), 0.0, 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.88), cap);`)
           .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3(-sw.x * sFade * 1.7, 1.0, -sw.y * sFade * 1.7)), 0.0)).xyz);')
