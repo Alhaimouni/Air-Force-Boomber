@@ -232,7 +232,7 @@
   }
   let hShown = '';
   function toHangar() {
-    g.state = 'hangar'; G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
+    g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft();
@@ -305,11 +305,11 @@
       if (f.flapsTarget > 0 && f.ias * G.KTS > f.vfe * 1.12) { f.flapsTarget = 0; msg('Too fast for flaps — slow below ' + f.vfe + ' kt', 'bad'); }
       else msg('Flaps ' + (f.flapsTarget >= 1 ? 'full — landing' : f.flapsTarget > 0 ? 'half — take-off' : 'up'));
     }
+    if (g.view !== 1 && (code === 'KeyJ' || code === 'KeyN')) { msg('The map and flight data are in the cockpit view. Press V'); return; }
     if (code === 'KeyJ') { g.fullHud = save.fullHud = !save.fullHud; persist(); msg(g.fullHud ? 'Cockpit overlay on' : 'Cockpit overlay off: read the panel and the head-up display'); }
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
     if (code === 'KeyK') skipTime();
-    if (code === 'KeyT') { const m = G.WX.MODES; save.weather = m[(m.findIndex((q) => q[0] === save.weather) + 1) % m.length][0]; persist(); msg('Weather set to ' + m.find((q) => q[0] === save.weather)[1].toLowerCase()); setWeather(save.weather); }
     if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
@@ -1208,6 +1208,7 @@
     const gl = f.nz > 7 ? (f.nz - 7) / 3 : f.nz < -2 ? (-2 - f.nz) / 2 : 0;
     g.vig = (g.vig || 0) + (clamp(gl, 0, 0.92) - (g.vig || 0)) * Math.min(1, dt * 1.5);
     setOp(elVig, g.state === 'fly' ? g.vig : 0);
+    const ext = g.view !== 1; if (elObj._ext !== ext) { elObj._ext = ext; elObj.classList.toggle('ext', ext); } // points to the cockpit view, where the markers are
     if (g.state === 'fly') { G.drawHUD(g); G.Story.hud(g.hctx); panelT -= dt; if (cockpit && panelT <= 0) { panelT = 0.1; G.drawPanel(g); } }
     else g.hctx.clearRect(0, 0, g.W, g.H);
     const hudOn = g.state === 'fly'; if (hudC._on !== hudOn) { hudC._on = hudOn; hudC.style.visibility = hudOn ? 'visible' : 'hidden'; } // the symbology goes with the aircraft
@@ -1224,7 +1225,7 @@
   }
 
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
-  const elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
+  const elObj = $('objective'), elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
     const cp = g.model && g.model.userData.cockpit; g.world.view(camera); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) g.cabin.update(cp, g.model.userData.cp.light, camera, eff().shadows);
