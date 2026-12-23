@@ -120,9 +120,9 @@
     x.globalAlpha = 0.9;
     x.drawImage(wd.mapCanvas, -wd.mx(f.pos.x) * s, -wd.mz(f.pos.z) * s, wd.mapCanvas.width * s, wd.mapCanvas.height * s);
     x.globalAlpha = 1;
-    const wx = g.weather; // weather radar: green, amber and red by how hard it rains, grey for fog
+    const wx = g.weather; // weather radar: green, amber and red by how hard it rains
     if (wx && wx.active) wx.cells.forEach((c) => { const px = (c.x - f.pos.x) * ppm, pz = (c.z - f.pos.z) * ppm, R = c.R * ppm; if (Math.hypot(px, pz) > mr * 1.5 + R) return;
-      (c.k === 3 ? [[1, '205,215,225', 0.4]] : c.k === 1 ? [[0.95, '60,200,90', 0.42], [0.45, '235,205,60', 0.3]] : [[1, '60,200,90', 0.45], [0.72, '245,200,50', 0.55], [0.42, '240,60,45', 0.65]]).forEach((q) => { x.fillStyle = 'rgba(' + q[1] + ',' + (q[2] * c.fade).toFixed(2) + ')'; x.beginPath(); x.arc(px, pz, R * q[0], 0, 6.283); x.fill(); }); });
+      (c.k === 1 ? [[0.95, '60,200,90', 0.42], [0.45, '235,205,60', 0.3]] : [[1, '60,200,90', 0.45], [0.72, '245,200,50', 0.55], [0.42, '240,60,45', 0.65]]).forEach((q) => { x.fillStyle = 'rgba(' + q[1] + ',' + (q[2] * c.fade).toFixed(2) + ')'; x.beginPath(); x.arc(px, pz, R * q[0], 0, 6.283); x.fill(); }); });
     const dot = (wx, wz, c, r) => { x.fillStyle = c; x.beginPath(); x.arc((wx - f.pos.x) * ppm, (wz - f.pos.z) * ppm, r, 0, 6.283); x.fill(); };
     G.AIRPORTS.forEach((a) => { x.fillStyle = '#e8edf2'; x.fillRect((a.x - f.pos.x) * ppm - 1.5, (a.z - 1800 - f.pos.z) * ppm, 3, Math.max(4, 3600 * ppm)); });
     wd.sams.forEach((sm) => { if (sm.alive && Math.abs(sm.x - f.pos.x) < range && Math.abs(sm.z - f.pos.z) < range) dot(sm.x, sm.z, '#ff3b30', 3.2); });
@@ -150,7 +150,7 @@
     let nct = G.CITIES[0], ncd = 1e12; G.CITIES.forEach((ct) => { if (ct.town) return; const d = Math.hypot(ct.x - f.pos.x, ct.z - f.pos.z); if (d < ncd) { ncd = d; nct = ct; } });
     brg(nct.x, nct.z, nct.name.toUpperCase(), H - 60); brg(nap.x, nap.z + 1700, 'RWY  ' + nap.name.toUpperCase(), H - 42);
     if (wx && wx.active && f.pos.y < 20000) {
-      const a = wx.air, vis = a.sigma > 0 ? 3.912 / a.sigma : 1e9, k = a.cloud > 0.2 ? 'IN CLOUD' : a.kind === 'fog' ? 'FOG' : a.rain > 30 ? 'HEAVY RAIN' : a.rain > 1 ? 'RAIN' : '';
+      const a = wx.air, vis = a.sigma > 0 ? 3.912 / a.sigma : 1e9, k = a.cloud > 0.2 ? 'IN CLOUD' : a.rain > 30 ? 'HEAVY RAIN' : a.rain > 1 ? 'RAIN' : '';
       x.fillText('WIND ' + wx.windText(wx.wind).toUpperCase() + (k ? '  ·  ' + k : '') + (vis < 9500 ? '  ·  VIS ' + (vis < 1000 ? Math.round(vis / 50) * 50 + ' M' : (vis / 1000).toFixed(1) + ' KM') : ''), mcx + mr + 14, H - 24);
     }
   }
