@@ -309,7 +309,6 @@
     if (code === 'KeyJ') { g.fullHud = save.fullHud = !save.fullHud; persist(); msg(g.fullHud ? 'Cockpit overlay on' : 'Cockpit overlay off: read the panel and the head-up display'); }
     if (code === 'KeyV') { g.view = 1 - g.view; g.camYaw = 0; g.camPitch = 0; }
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
-    if (code === 'KeyK') skipTime();
     if (code === 'KeyR') restart();
     if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
@@ -1045,9 +1044,8 @@
   }
   // set the clock for a new flight
   function setClock() {
-    const K = G.Sky, p = K.PHASES.find((q) => q[0] === save.tod); K.ff = 0; K.lutEl = 99; K.hours = p ? Math.floor((save.clock || 0) / 24) * 24 + p[2] : save.clock; K.rate = save.dayLen > 0 ? 24 / (save.dayLen * 60) : 0;
+    const K = G.Sky, p = K.PHASES.find((q) => q[0] === save.tod); K.lutEl = 99; K.hours = p ? Math.floor((save.clock || 0) / 24) * 24 + p[2] : save.clock; K.rate = save.dayLen > 0 ? 24 / (save.dayLen * 60) : 0;
   }
-  function skipTime() { if (g.mode === 'story') { msg('The story keeps its own time'); return; } msg('Moving on to ' + G.Sky.skip().toLowerCase()); }
   // the rest of the picture follows the camera: sky, haze, sun, shadows, weather. at: what the shadows are centred on
   function finishCamera(dt, at) {
     const fx = G.fx;

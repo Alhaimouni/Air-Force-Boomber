@@ -73,7 +73,7 @@
     start(fresh) {
       const n = sv.sel, c = CH[n]; if (fresh && sv.cp && sv.cp.ch === n) { sv.cp = null; persist(); } const cp = sv.cp && sv.cp.ch === n ? sv.cp : null;
       g.forceSpec = G.aircraftById(c.plane); const air = !!cp || !!c.air; if (!air) g.forceAp = c.from; if (c.toward) g.forceCity = G.CITIES.find((q) => q.name === c.toward);
-      api.startFlight(air, true); G.Sky.hours = c.time; G.Sky.rate = 1 / 300; G.Sky.ff = 0; G.Sky.lutEl = 99; $('help').classList.add('hidden'); g.helpHidden = true;
+      api.startFlight(air, true); G.Sky.hours = c.time; G.Sky.rate = 1 / 300; G.Sky.lutEl = 99; $('help').classList.add('hidden'); g.helpHidden = true;
       g.diff = api.diffFor(c.level); g.diff.cool *= 1.5; const f = g.flight; this.quietField(c.from);
       S = { n, c, i: cp ? cp.i : 0, t: cp ? cp.t || 0 : 0, alerts: cp ? cp.al || 0 : 0, bombs: cp ? cp.b || 0 : 0, hull: cp ? cp.hu || 100 : 100, soft: null, meter: 0, wing: null, v: null, props: [], reload: 0, seen: -1, said: 0 };
       if (c.relays) c.relays.forEach((q) => mast(q[0], q[1]));
