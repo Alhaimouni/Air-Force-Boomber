@@ -606,8 +606,8 @@
             vec2 p = vWp.xz, guv = ${GUV}; float shore = texture2D(tGeo, guv).a; if (shore > 0.738) discard;`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             float sDist = length(vWp - cameraPosition), sFade = uAmp / (1.0 + sDist * 0.00016);
-            vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = p * 0.041 + uTime * vec2(0.021, -0.017);
-            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2), w3 = texture2D(tDet, q3), wl = texture2D(tDet, p * 0.00017 + 0.6);
+            vec2 q1 = p * 0.0021 + uTime * vec2(0.0031, 0.0019), q2 = p.yx * 0.0083 + uTime * vec2(-0.0068, 0.0052), q3 = mat2(0.80, 0.60, -0.60, 0.80) * p * 0.029 + uTime * vec2(0.021, -0.017);
+            vec4 w1 = texture2D(tDet, q1), w2 = texture2D(tDet, q2 + w1.rg * 0.5), w3 = texture2D(tDet, q3 + w2.rg * 0.35), wl = texture2D(tDet, p * 0.00017 + 0.6);
             float ph1 = dot(p, vec2(0.0168, 0.0126)) + uTime * 0.9 + w1.r * 5.0, ph2 = dot(p, vec2(-0.0235, 0.0404)) + uTime * 1.3 + w1.g * 4.0;
             vec2 sw = vec2(0.8, 0.6) * cos(ph1) * 0.030 + vec2(-0.5, 0.86) * cos(ph2) * 0.032 + (w1.ba - 0.5) * 0.22 + (w2.ba - 0.5) * 0.42 + (w3.ba - 0.5) * 0.55;
             float depth = (0.5 - shore) * 24.0; // metres of water
