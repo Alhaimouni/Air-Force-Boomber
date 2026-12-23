@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=40">
+<link rel="stylesheet" href="css/style.css?v=41">
+<link rel="stylesheet" href="css/story.css?v=41">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -24,12 +25,19 @@
   <section class="panel" id="modePanel">
     <div class="step"><b>1</b> Game mode</div>
     <div class="modes" id="modes" role="radiogroup" aria-label="Game mode">
+      <button class="mode story" data-mode="story" role="radio" title="Eight chapters with quests, films and saved progress"><i>5</i><b>Story: The Lantern War</b><span id="storyTag"></span></button>
       <button class="mode" data-mode="free" role="radio" title="Fly anywhere with no objectives"><i>1</i><b>Free flight</b></button>
       <button class="mode" data-mode="mission" role="radio" title="Destroy city defences against the clock, land to rearm"><i>2</i><b>Strike mission</b></button>
       <button class="mode" data-mode="rush" role="radio" title="Do as much damage as you can before time runs out"><i>3</i><b>Demolition rush</b></button>
       <button class="mode" data-mode="landing" role="radio" title="Fly the approach and get your touchdown graded"><i>4</i><b>Landing challenge</b></button>
     </div>
     <div class="step sub">Options</div>
+    <div class="opts" data-for="story">
+      <div id="storyList" role="group" aria-label="Chapter"></div>
+      <label class="sand sel">Start from <select id="storyFrom"><option value="cp">Checkpoint</option><option value="new">Beginning</option></select></label>
+      <label class="sand"><input type="checkbox" id="storyMusic"> Music</label>
+      <button id="btnQuests" class="wide">Quest log</button>
+    </div>
     <div class="opts" data-for="free">
       <label class="sand sel">Start <select id="freeStart"><option value="rw">On the runway</option><option value="air">In the air near a city</option></select></label>
       <label class="sand sel" id="rowAp">Airport <select id="startAp"></select></label>
@@ -52,7 +60,7 @@
       <label class="sand sel">Land at <select id="lWhere"></select></label>
       <label class="sand sel">Approach <select id="lDist"><option value="9000">Long final — 9 km</option><option value="5000">Short final — 5 km</option></select></label>
     </div>
-    <label class="sand sel" title="Random can be clear, rain, storms or fog, each over part of the map">Weather <select id="weather"></select></label>
+    <label class="sand sel" id="rowWx" title="Random can be clear, rain, storms or fog, each over part of the map">Weather <select id="weather"></select></label>
     <div class="brief" id="mBrief"></div>
     <div class="best" id="modeBest"></div>
     <div class="go">
@@ -101,7 +109,7 @@
     </div>
   </section>
   <div id="wtTip" class="hidden"></div>
-  <footer>1–4 mode · ◀ ▶ aircraft · drag to look around · wheel to zoom · Enter to start</footer>
+  <footer>1–5 mode · ◀ ▶ aircraft · drag to look around · wheel to zoom · Enter to start</footer>
 </div>
 
 <div id="help" class="hidden">
@@ -126,7 +134,7 @@
   <p>Take-off: flaps down, full throttle, pull back gently at rotation speed, then gear up (G) and flaps up (F). Landing: slow below the gear and flap limits, gear down, flaps full, hold B after touchdown.</p>
 </div>
 
-<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><p id="pauseNote" class="hidden"></p><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnSettings2">Graphics settings</button><button id="btnPad2">Joystick setup</button><button id="btnHangar">Return to hangar</button></div></div>
+<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><p id="pauseNote" class="hidden"></p><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnQuests2">Quest log</button><button id="btnSettings2">Graphics settings</button><button id="btnPad2">Joystick setup</button><button id="btnHangar">Return to hangar</button></div></div>
 <div id="summary" class="overlay hidden"><div class="box"><h2 id="sumTitle"></h2><p id="sumText"></p><button id="btnAgain" class="primary">Fly again</button><button id="btnSumHangar">Hangar</button></div></div>
 
 <div id="settings" class="overlay hidden"><div class="box wide">
@@ -162,26 +170,29 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=40"></script>
-<script src="js/data.js?v=40"></script>
-<script src="js/physics.js?v=40"></script>
-<script src="js/airframe.js?v=40"></script>
-<script src="js/fleet.js?v=40"></script>
-<script src="js/pilot.js?v=40"></script>
-<script src="js/cockpit.js?v=40"></script>
-<script src="js/models.js?v=40"></script>
-<script src="js/render.js?v=40"></script>
-<script src="js/hangar.js?v=40"></script>
-<script src="js/weather.js?v=40"></script>
-<script src="js/terrain.js?v=40"></script>
-<script src="js/world.js?v=40"></script>
-<script src="js/city.js?v=40"></script>
-<script src="js/devhouse.js?v=40"></script>
-<script src="js/shatter.js?v=40"></script>
-<script src="js/effects.js?v=40"></script>
-<script src="js/audio.js?v=40"></script>
-<script src="js/hud.js?v=40"></script>
-<script src="js/joystick.js?v=40"></script>
-<script src="js/game.js?v=40"></script>
+<script src="lib/three.min.js?v=41"></script>
+<script src="js/data.js?v=41"></script>
+<script src="js/physics.js?v=41"></script>
+<script src="js/airframe.js?v=41"></script>
+<script src="js/fleet.js?v=41"></script>
+<script src="js/pilot.js?v=41"></script>
+<script src="js/cockpit.js?v=41"></script>
+<script src="js/models.js?v=41"></script>
+<script src="js/render.js?v=41"></script>
+<script src="js/hangar.js?v=41"></script>
+<script src="js/weather.js?v=41"></script>
+<script src="js/terrain.js?v=41"></script>
+<script src="js/world.js?v=41"></script>
+<script src="js/city.js?v=41"></script>
+<script src="js/devhouse.js?v=41"></script>
+<script src="js/shatter.js?v=41"></script>
+<script src="js/effects.js?v=41"></script>
+<script src="js/audio.js?v=41"></script>
+<script src="js/hud.js?v=41"></script>
+<script src="js/joystick.js?v=41"></script>
+<script src="js/cinema.js?v=41"></script>
+<script src="js/storydata.js?v=41"></script>
+<script src="js/story.js?v=41"></script>
+<script src="js/game.js?v=41"></script>
 </body>
 </html>

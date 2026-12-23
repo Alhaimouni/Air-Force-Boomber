@@ -239,7 +239,7 @@
   }
   let hShown = '';
   function toHangar() {
-    g.state = 'hangar'; g.weather.off_(); if (document.pointerLockElement) document.exitPointerLock();
+    g.state = 'hangar'; G.Story.clear(); g.weather.off_(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft();
@@ -247,7 +247,7 @@
 
   // ---------- flight setup
   function startFlight(air, quiet) {
-    const s = g.spec = G.AIRCRAFT[hIdx]; wing.toggle(false);
+    const s = g.spec = g.forceSpec || G.AIRCRAFT[hIdx]; wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
     g.model = G.buildAircraft(s, { paint: paintOf(s.id) }); scene.add(g.model);
@@ -296,9 +296,11 @@
       if (target && target.type === 'range' && code.startsWith('Arrow')) return; // the arrows move the slider in focus
       if (wing.open && wing.key(code)) return;
       if (code === 'ArrowLeft') $('btnPrev').click(); if (code === 'ArrowRight') $('btnNext').click(); if (code === 'Enter' && !$('btnStart').disabled && !(target && /^(SELECT|BUTTON|INPUT|SUMMARY)$/.test(target.tagName))) $('btnStart').click();
-      const mi = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (mi >= 0) setMode(MODES[mi]);
+      const mi = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code); if (mi >= 0) setMode(MODES[mi]);
       return;
     }
+    if (g.state === 'cine') { if (code === 'Escape') G.Story.skip(true); else if (code === 'Enter') G.Story.skip(); else if (code === 'KeyM') G.audio.toggleMute(); return; }
+    if (code === 'Escape' && !$('quests').classList.contains('hidden')) { $('qClose').click(); return; }
     if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly') { g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
     if (code === 'KeyM') msg(G.audio.toggleMute() ? 'Sound off' : 'Sound on');
     if (code === 'KeyH') $('help').classList.toggle('hidden');
@@ -321,6 +323,8 @@
   // joystick and gamepad: buttons act as their keys in flight; in the hangar and on the pause and summary screens they drive the menu
   function padMenu(what) {
     if (!$('settings').classList.contains('hidden')) { if (what === 'back') $('btnSettingsClose').click(); return; }
+    if (g.state === 'cine') { if (what === 'ok') G.Story.skip(); else if (what === 'back') G.Story.skip(true); return; }
+    if (!$('quests').classList.contains('hidden')) { if (what === 'back') $('qClose').click(); return; }
     if (g.state === 'hangar') {
       if (what === 'left') $('btnPrev').click(); else if (what === 'right') $('btnNext').click();
       else if (wing.open) { if (what === 'back') wing.toggle(false); }
@@ -379,7 +383,7 @@
   $('btnResume').onclick = resume; $('btnHangar').onclick = toHangar; $('btnSumHangar').onclick = toHangar; $('btnAgain').onclick = () => restart(); $('btnRestart').onclick = () => restart();
   $('btnResetCity').onclick = () => location.reload();
   // ---------- game modes and the hangar menu
-  const MODES = ['free', 'mission', 'rush', 'landing'], MODE_NAMES = { free: 'Free flight', mission: 'Strike mission', rush: 'Demolition rush', landing: 'Landing challenge' };
+  const MODES = ['free', 'mission', 'rush', 'landing', 'story'], MODE_NAMES = { story: 'Story', free: 'Free flight', mission: 'Strike mission', rush: 'Demolition rush', landing: 'Landing challenge' };
   const fmtT = (t) => { t = Math.max(0, Math.floor(t)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
   const missionCities = (L, n) => { const e = enemyCities(), i0 = save.mTarget >= 0 && e[save.mTarget] ? save.mTarget : (L + 2) % e.length, out = []; for (let i = 0; i < clamp(n, 1, e.length); i++) out.push(e[(i0 + i) % e.length]); return out; };
   const landSites = () => G.AIRPORTS.map((a) => a.name).concat([G.CARRIER.name + ' (at sea)']);
@@ -399,8 +403,10 @@
     $('mAssist').value = String(save.assist); $('mFlares').checked = save.flareRefill;
     $('rTime').value = String(save.rTime); $('rCity').innerHTML = e.map((c, i) => `<option value="${i}">${c.name}</option>`).join(''); $('rCity').value = String(save.rCity); $('rDef').checked = save.rDef;
     $('lWhere').innerHTML = landSites().map((n, i) => `<option value="${i}">${n}</option>`).join(''); $('lWhere').value = String(save.lWhere); $('lDist').value = String(save.lDist);
-    let brief = '', best = '', why = '';
-    if (md === 'free') {
+    $('rowWx').classList.toggle('hidden', md === 'story'); // the story brings its own weather
+    let brief = '', best = '', why = ''; G.Story.menu();
+    if (md === 'story') brief = G.Story.brief();
+    else if (md === 'free') {
       brief = save.freeStart === 'air' ? `Start in the air 7 km from ${(G.CITIES[save.startCity] || G.CITIES[0]).name}.` : `Take off from ${landSites()[save.startAp] || landSites()[0]}.`;
       brief += ' No objectives: explore, bomb, land where you like. ' + (save.defence ? 'Missile sites will shoot at armed aircraft.' : 'Air defence is off.');
     } else if (md === 'mission') {
@@ -415,12 +421,13 @@
       brief = `Start lined up ${save.lDist / 1000} km out from ${landSites()[save.lWhere]}. Lower the gear and flaps, touch down softly on the centreline near the touchdown zone, then stop. You are graded out of 100.`;
       const bl = save.best['l' + save.lWhere]; best = bl ? 'Best landing ' + bl + ' / 100' : '';
     }
-    if (!own) why = 'Buy this aircraft first, or switch on Sandbox';
+    if (md === 'story') why = '';
+    else if (!own) why = 'Buy this aircraft first, or switch on Sandbox';
     else if (s.rocket && md !== 'free') why = 'The rocket only flies in Free flight';
     else if ((md === 'mission' || md === 'rush') && (s.civil || !s.weapons.length)) why = 'This mode needs an armed aircraft';
     else if (md === 'landing' && save.lWhere === G.AIRPORTS.length && s.span > 22) why = 'This aircraft is too large for the carrier';
     $('mBrief').textContent = brief; $('modeBest').textContent = best;
-    $('btnStart').disabled = !!why; $('startNote').textContent = why; $('btnStart').textContent = 'Start — ' + MODE_NAMES[md];
+    $('btnStart').disabled = !!why; $('startNote').textContent = why; $('btnStart').textContent = md === 'story' ? G.Story.label() : 'Start — ' + MODE_NAMES[md];
   }
   document.querySelectorAll('.mode').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
   const bind = (id, key, num, chk) => { $(id).onchange = (e) => { save[key] = chk ? e.target.checked : num ? +e.target.value : e.target.value; persist(); modeUI(); }; };
@@ -430,6 +437,7 @@
   function startGame(md) {
     if (g.state === 'hangar' && $('btnStart').disabled) return;
     g.mode = md;
+    if (md === 'story') { const fresh = g.state === 'hangar' && $('storyFrom').value === 'new'; $('storyFrom').value = 'cp'; G.Story.start(fresh); return; }
     if (md === 'mission') startMission(); else if (md === 'rush') startRush(); else if (md === 'landing') startLanding(); else startFlight(save.freeStart === 'air');
     setWeather(save.weather);
   }
@@ -461,7 +469,7 @@
     const side = (w.count % 2 ? 1 : -1) * Math.min(g.spec.span * 0.12, 2.5);
     const pos = new V3(side, -1.4, 0).applyQuaternion(f.q).add(f.pos);
     const vel = f.vel.clone().addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), -4);
-    g.bombs.push({ mesh, pos, vel, def: w.def, t: 0 }); G.audio.release();
+    g.bombs.push({ mesh, pos, vel, def: w.def, t: 0 }); G.audio.release(); G.Story.onEvent({ type: 'bomb' });
     if (w.def.nuke) msg('Special weapon released — turn away and climb', 'bad');
   }
   function detonate(b, p) {
@@ -479,7 +487,7 @@
         const k = 30 * (1 - pd / (R * 4)) * Math.min(1, 15000 / g.spec.mass + 0.3); _c.copy(g.flight.pos).sub(p).normalize(); g.flight.vel.addScaledVector(_c, k); g.flight.w.x += (Math.random() - 0.5) * k * 0.03; g.flight.w.z += (Math.random() - 0.5) * k * 0.06; G.fx.shake = Math.max(G.fx.shake, k / 25);
       }
     }
-    hitSubs(p, R);
+    hitSubs(p, R); const storyHit = G.Story.blast(p, R, b.def);
     if (res.penalty) earn(-res.penalty, 'You hit your own base');
     if (res.shield) msg('The ' + res.shield + ' cannot be destroyed', 'big');
     if (res.money) {
@@ -488,7 +496,7 @@
       earn(Math.round(res.money * mult * (b.ally ? 0.3 : 1) / 100) * 100, txt + (b.ally ? ' by your wingman' : ''));
       if (!b.ally && save.flareRefill && g.spec.flares && res.names.indexOf('SAM site') >= 0 && g.flares < g.spec.flares) { g.flares = g.spec.flares; msg('Flares refilled', ''); }
       res.names.slice(0, 3).forEach((n) => msg(n + ' destroyed', 'big'));
-    } else if (!res.penalty && !res.shield && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
+    } else if (!storyHit && !res.penalty && !res.shield && !(g.subs || []).some((s) => !s.alive && s.m.position.distanceTo(p) < Math.max(80, R))) msg('No effect on target', '');
   }
   function updateBombs(dt) {
     for (let i = g.bombs.length - 1; i >= 0; i--) {
@@ -506,15 +514,15 @@
   }
   function predictImpact() {
     const f = g.flight; if (f.onGround || !g.ammoCount()) { g.impact = null; return; }
-    const p = _a.copy(f.pos), v = _b.copy(f.vel); p.y -= 1.4; let t = 0; const dt = 0.1;
+    const p = _a.copy(f.pos), v = _b.copy(f.vel).addScaledVector(_up.set(0, 1, 0).applyQuaternion(f.q), -4); p.y -= 1.4; let t = 0; const dt = 0.1; // the rack pushes the bomb down at 4 m/s, as in dropBomb
     while (t < 80) {
-      const k = 0.00005 * v.length(); v.x -= v.x * k * dt; v.y -= (9.81 + v.y * k) * dt; v.z -= v.z * k * dt; p.addScaledVector(v, dt); t += dt;
+      const k = 0.00005 * v.length(); v.x -= v.x * k * dt; v.y -= (9.81 + v.y * k) * dt; v.z -= v.z * k * dt; p.addScaledVector(v, dt); p.y += 0.049; t += dt; // half a step of gravity: these steps are coarser than the bomb's own
       if (p.y <= g.world.groundHeight(p.x, p.z)) break;
     }
     if (!g.impact) g.impact = new V3(); g.impact.copy(p); g.impactT = t;
   }
   function hurt(dmg, reason) {
-    const f = g.flight; f.health -= dmg; G.fx.shake = Math.max(G.fx.shake, 1);
+    const f = g.flight; f.health -= g.mode === 'story' ? dmg * 0.6 : dmg; G.fx.shake = Math.max(G.fx.shake, 1);
     if (f.health <= 0) f.crash(reason); else msg('Aircraft damaged — hull ' + Math.round(f.health) + '%', 'bad');
   }
 
@@ -541,7 +549,7 @@
       if (dd < 120) G.fx.shake = Math.max(G.fx.shake, 0.5 * (1 - dd / 120));
       if (dd < 42 && g.state === 'fly') hurt(6 + Math.random() * 9, 'Shot down by anti-aircraft fire');
     }
-    const D = g.diff, mc = g.mission ? g.mission.city.name : null;
+    const D = g.diff, mc = g.mission ? g.mission.city.name : g.hotCity;
     if (!g.spec.civil && g.state === 'fly') {
       w.sams.forEach((s) => {
         if (!s.alive || !(g.defence || s.city === mc)) return;
@@ -743,9 +751,9 @@
   }
   function hitSubs(p, R) {
     (g.subs || []).forEach((s) => {
-      if (!s.alive || s.depth > 0.6 || s.m.position.distanceTo(p) > Math.max(70, R * 0.8)) return;
+      if (!s.alive || s.depth > 0.6 || s.m.position.distanceTo(p) > Math.max(g.mode === 'story' ? 100 : 70, R * 0.8)) return;
       s.alive = false; G.fx.explosion(s.m.position, 60, camera.position); G.fx.addEmitter({ x: s.m.position.x, y: G.SEA + 2, z: s.m.position.z, size: 9, life: 30, fire: 10 });
-      if (s.friendly) earn(-60000, 'You sank a friendly submarine'); else { earn(220000, 'Submarine sunk'); msg('Submarine destroyed', 'big'); }
+      if (s.friendly) earn(-60000, 'You sank a friendly submarine'); else { G.Story.job('subs', 1); earn(220000, 'Submarine sunk'); msg('Submarine destroyed', 'big'); }
     });
   }
 
@@ -763,7 +771,7 @@
   g.diff = diffFor(3);
   function clearMission() {
     if (g.wing) g.wing.forEach((wm) => scene.remove(wm.model));
-    g.wing = []; g.mission = null; g.rush = null; g.landCh = null; g.landNav = null; $('objective').classList.add('hidden');
+    g.wing = []; g.mission = null; g.rush = null; g.landCh = null; g.landNav = null; g.hotCity = null; $('objective').classList.add('hidden'); G.Story.clear();
   }
   function ensureSites(city, n) {
     const w = g.world, R = (city.rx || city.r);
@@ -1025,16 +1033,21 @@
       camera.fov = 58 + clamp(f.V / 340, 0, 2) * 6; camera.near = 1;
       camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; camera.position.z += (Math.random() - 0.5) * shake;
     }
+    finishCamera(dt, f.pos);
+  }
+  // the rest of the picture follows the camera: sky, haze, sun, shadows, weather. at: what the shadows are centred on
+  function finishCamera(dt, at) {
+    const fx = G.fx;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     const cpg = g.model.userData.cp; if (cpg && cpg.glass) cpg.glass.uniforms.sunV.value.copy(G.SUN).transformDirection(camera.matrixWorldInverse); // sun glint on the canopy
     sky.position.copy(camera.position); stars.position.copy(camera.position);
     const space = G.smoothstep(14000, 75000, camera.position.y);
     sky.material.uniforms.space.value = space; stars.material.opacity = G.smoothstep(0.35, 1, space);
     scene.fog.density = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000);
-    sun.position.copy(f.pos).addScaledVector(G.SUN, 500); sun.target.position.copy(f.pos);
+    sun.position.copy(at).addScaledVector(G.SUN, 500); sun.target.position.copy(at);
     const far = g.farShadow; if (far) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
     g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, scene.fog.density, !!(g.post && eff().post), eff().fx);
-    fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, scene.fog, clamp(g.world.groundHeight(f.pos.x, f.pos.z), G.SEA, 0));
+    fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, scene.fog, clamp(g.world.groundHeight(at.x, at.z), G.SEA, 0));
   }
 
   // The aircraft has flown into a building. What happens to the building depends on how heavy and fast the aircraft was
@@ -1074,11 +1087,11 @@
       g.model.position.y = Math.max(g.model.position.y, gh + 2); g.deadPart = G.fx.wreck.spawn(g.model, g.spec.span, g.spec.length, { x: f.vel.x, y: air ? f.vel.y : Math.abs(f.vel.y) * 0.12, z: f.vel.z }, air ? 0.8 : 0.42, air ? 24 : 13, air ? 3 : 9);
     }
     if (document.pointerLockElement) document.exitPointerLock();
-    if (g.mission) g.mission.phase = 'failed';
+    if (g.mission) g.mission.phase = 'failed'; if (g.mode === 'story') G.Story.failed();
     const md = g.mode;
     $('objective').classList.add('hidden');
-    $('btnAgain').textContent = md === 'mission' ? 'Retry mission' : md === 'rush' ? 'Rush again' : md === 'landing' ? 'Fly it again' : 'Fly again';
-    $('sumTitle').textContent = md === 'mission' ? 'Mission failed' : md === 'rush' ? 'Rush over — aircraft lost' : md === 'landing' ? 'Landing failed' : 'Aircraft lost';
+    $('btnAgain').textContent = md === 'mission' ? 'Retry mission' : md === 'rush' ? 'Rush again' : md === 'landing' ? 'Fly it again' : md === 'story' ? 'Try again from the checkpoint' : 'Fly again';
+    $('sumTitle').textContent = md === 'mission' || md === 'story' ? 'Mission failed' : md === 'rush' ? 'Rush over — aircraft lost' : md === 'landing' ? 'Landing failed' : 'Aircraft lost';
     $('sumText').textContent = reason + '.  ' + (md === 'rush' ? 'A crash does not count toward your best score. ' : '') + 'Sortie earnings kept: ' + G.money(g.sortie || 0) + '.';
     setTimeout(() => { if (g.state === 'dead') $('summary').classList.remove('hidden'); }, 2800);
   }
@@ -1115,6 +1128,7 @@
         }
       } else if (!f.onGround) { if (g.catFired) g.cat = false; g.catFired = false; g.hooked = false; }
       f.events.forEach((ev) => {
+        G.Story.onEvent(ev);
         if (ev.type === 'flaprelief') { msg('Flap load relief — too fast, flaps retracting', 'bad'); return; }
         if (ev.type === 'touchdown' && g.spec.rocket) {
           G.audio.touchdown(ev.sink || 1); fx.shake = Math.max(fx.shake, 0.4);
@@ -1169,7 +1183,7 @@
       predT -= dt; if (predT <= 0) { predT = 0.05; predictImpact(); }
     } else if (g.state === 'dead') { g.weather.update(dt, null); g.deadT += dt; g.camYaw += dt * 0.15; g.impact = null; if (g.deadPart && !g.deadCam && g.deadPart.pos.y > -20) f.pos.lerp(g.deadPart.pos, 1 - Math.exp(-1.7 * dt)); } // the view follows the main piece down
 
-    updateBombs(dt); updateThreats(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); updateMission(dt); updateRush(dt); updateLanding(dt);
+    updateBombs(dt); updateThreats(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); updateMission(dt); updateRush(dt); updateLanding(dt); G.Story.update(dt); if (g.state === 'cine') return;
     w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727); // pixels per metre against 1080p at 60°
     w.update(dt, camera.position); syncModel(dt); updateCamera(dt); fx.update(dt, camera.position);
     const cockpit = g.view === 1 && g.state === 'fly';
@@ -1181,15 +1195,25 @@
     const gl = f.nz > 7 ? (f.nz - 7) / 3 : f.nz < -2 ? (-2 - f.nz) / 2 : 0;
     g.vig = (g.vig || 0) + (clamp(gl, 0, 0.92) - (g.vig || 0)) * Math.min(1, dt * 1.5);
     setOp(elVig, g.state === 'fly' ? g.vig : 0);
-    if (g.state === 'fly') { G.drawHUD(g); panelT -= dt; if (cockpit && panelT <= 0) { panelT = 0.1; G.drawPanel(g); } }
+    if (g.state === 'fly') { G.drawHUD(g); G.Story.hud(g.hctx); panelT -= dt; if (cockpit && panelT <= 0) { panelT = 0.1; G.drawPanel(g); } }
     else g.hctx.clearRect(0, 0, g.W, g.H);
     const hudOn = g.state === 'fly'; if (hudC._on !== hudOn) { hudC._on = hudOn; hudC.style.visibility = hudOn ? 'visible' : 'hidden'; } // the symbology goes with the aircraft
+  }
+
+  // a film shot: the world goes on, the player's aircraft stands still, and the camera belongs to the story
+  function updateCine(dt) {
+    const w = g.world, fx = G.fx, real = dt; dt *= G.Story.slow; g.time += dt; g.impact = null;
+    g.weather.update(dt, null); updateBombs(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); syncModel(0);
+    G.Story.cine(real); if (g.state !== 'cine') return; // the film may have ended
+    w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727);
+    w.update(dt, camera.position); finishCamera(dt, G.Story.focus); fx.update(dt, camera.position);
+    setOp(elFlash, clamp(fx.flash, 0, 1)); setOp(elVig, 0);
   }
 
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
   const elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
-    const cp = g.model && g.model.userData.cockpit; g.world.view(camera);
+    const cp = g.model && g.model.userData.cockpit; g.world.view(camera); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) g.cabin.update(cp, g.model.userData.cp.light, camera, eff().shadows);
     if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
     if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
@@ -1235,12 +1259,14 @@
     fpsN++; if (now - fpsT >= 500) { if (gfx.showFps) $('fps').textContent = Math.round(fpsN * 1000 / (now - fpsT)) + ' FPS · ' + renderer.info.render.calls + ' draws · ' + (renderer.info.render.triangles / 1e6).toFixed(2) + 'M tris · ' + renderer.getPixelRatio().toFixed(2) + 'x' + (isAuto() ? ' · auto ' + (auto.lvl + 1) + '/' + LADDER.length : ''); fpsN = 0; fpsT = now; }
     navT += dt; const nt = navT % 1.3; // navigation lights: strobe flashes, beacon pulses
     G.navMats.white.visible = nt < 0.07 || (nt > 0.18 && nt < 0.25); G.navMats.beacon.visible = (navT % 1.0) < 0.5;
+    G.Story.tick(dt);
     if (g.state === 'hangar') {
       const s = G.AIRCRAFT[hIdx], e = 1 - Math.exp(-dt * 5);
       if (hGo) { hAng += (hGo[0] - hAng) * e; hPitch += (hGo[1] - hPitch) * e; if (Math.abs(hGo[0] - hAng) < 0.004) hGo = null; } else if (!hDrag && !wing.open) hAng += dt * 0.09;
       hTgtTo.set(hOff.x, s.gearH * (s.rocket ? 0.9 : 1.05) + hOff.y, hOff.z); hTgt.lerp(hTgtTo, e); hDist += ((Math.max(s.span, s.length) * (s.length > 26 ? 1.24 : 1.1) + 7) * hZoom * hDistK - hDist) * Math.min(1, e * 1.6);
       hangar.look(hTgt, hAng, hPitch, hDist); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
-    } else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); }
+    } else if (g.state === 'cine') { updateCine(dt); renderWorld(); }
+    else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); G.Story.afterRender(); }
     else if (g.state === 'pause') { if (now - pauseR > 250) { pauseR = now; renderWorld(); } } // nothing moves while paused: redraw four times a second, not sixty
   }
 
@@ -1257,6 +1283,8 @@
     applyGfx();
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
+    g.scene = scene;
+    G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
     $('loading').classList.add('hidden');
     toHangar();
     requestAnimationFrame(frame);
