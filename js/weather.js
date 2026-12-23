@@ -70,6 +70,13 @@
     #ifdef USE_FOG
       if (uWx[0].x > 0.5) { gWv = wxGet(vFogW); gWd = true; gWx = gWv.w; reflectedLight.directDiffuse *= gWx; reflectedLight.directSpecular *= gWx * gWx; float wa = 0.38 + 0.62 * gWx; reflectedLight.indirectDiffuse *= wa; reflectedLight.indirectSpecular *= wa; }
     #endif`;
+  // Air is thinner the higher you go. This gives the share of sea-level haze that lies between the eye and a point, so that from
+  // high up the ground below is clear, while towards the horizon, where you look through far more air, everything still fades out
+  SC.fog_pars_fragment = SC.fog_pars_fragment.replace(/#endif\s*$/, `
+    float airK(vec3 d){ float y0 = max(cameraPosition.y, 0.0), y1 = max(cameraPosition.y + d.y, 0.0), H = mix(7000.0, 3000.0, smoothstep(4000.0, 14000.0, y0)), dy = y0 - y1, k = abs(dy) < 60.0 ? exp(-min(y0, y1) / H) : H * (exp(-y1 / H) - exp(-y0 / H)) / dy; return max(k, smoothstep(0.0003, 0.0015, fogDensity)); }
+    #endif`);
+  SC.fog_fragment = SC.fog_fragment.replace('- fogDensity * fogDensity * vFogDepth * vFogDepth', '- fogDensity * fogDensity * vFogDepth * vFogDepth * fogA * fogA').replace('vec3 hazeC =', 'float fogA = airK(vFogW); vec3 hazeC =');
+  G.airK = (y0, y1) => { const H = 7000 - 4000 * G.smoothstep(4000, 14000, y0), dy = y0 - y1; return Math.abs(dy) < 60 ? Math.exp(-Math.min(y0, y1) / H) : H * (Math.exp(-y1 / H) - Math.exp(-y0 / H)) / dy; };
   Object.keys(T.ShaderLib).forEach((k) => { const u = T.ShaderLib[k].uniforms; if (u && u.fogColor) { u.uWx = WU; u.uWxT = WT; } });
   T.UniformsLib.fog.uWx = WU; T.UniformsLib.fog.uWxT = WT;
 

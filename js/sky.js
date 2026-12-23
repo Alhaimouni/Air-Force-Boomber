@@ -125,22 +125,22 @@
   G.makeSky = function (k) {
     const mat = new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
-      uniforms: Object.assign({ space: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, uWx: k ? { value: Array.from({ length: G.WX.u.value.length }, () => new T.Vector4()) } : G.WX.u, uWxT: G.WX.t }, U),
+      uniforms: Object.assign({ space: { value: 0 }, dip: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, uWx: k ? { value: Array.from({ length: G.WX.u.value.length }, () => new T.Vector4()) } : G.WX.u, uWxT: G.WX.t }, U),
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p; }',
       fragmentShader: `#include <common>
-        varying vec3 vDir; uniform float space; uniform float gain; uniform float disc; uniform sampler2D tLut; uniform float uDay; uniform vec3 uSunC; uniform vec3 uSunD; uniform vec3 uNight; uniform vec3 uCir; uniform vec3 uFogA; uniform vec3 uFogB; uniform vec3 uFogC; uniform vec3 uFogD; uniform float uSee; uniform float uIn; uniform vec3 uMoonD; uniform float uMoonL;
+        varying vec3 vDir; uniform float space; uniform float dip; uniform float gain; uniform float disc; uniform sampler2D tLut; uniform float uDay; uniform vec3 uSunC; uniform vec3 uSunD; uniform vec3 uNight; uniform vec3 uCir; uniform vec3 uFogA; uniform vec3 uFogB; uniform vec3 uFogC; uniform vec3 uFogD; uniform float uSee; uniform float uIn; uniform vec3 uMoonD; uniform float uMoonL;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
-        void main(){ vec3 d = normalize(vDir), sun = uSunD; float h = max(d.y, 0.0), s = max(dot(d, sun), 0.0), ka = dot(d.xz, normalize(sun.xz)); vec3 haze = max(uFogA + uFogB * ka + uFogC * ka * ka, 0.0), c = vec3(0.0);
+        void main(){ vec3 d = normalize(vDir), sun = uSunD; float e = d.y + dip, h = max(e, 0.0), s = max(dot(d, sun), 0.0), ka = dot(d.xz, normalize(sun.xz)); vec3 haze = max(uFogA + uFogB * ka + uFogC * ka * ka, 0.0), c = vec3(0.0);
           if (uDay > 0.0) { vec3 zen = vec3(0.045,0.135,0.40), mid = vec3(0.17,0.34,0.66); c = mix(mid, zen, pow(h, 0.62)); c = mix(vec3(0.3968,0.5457,0.7157) * 1.04, c, 1.0 - exp(-h * 7.5)) * uDay; }
           if (uDay < 1.0) { float a = acos(clamp(ka / max(length(d.xz), 1e-3), -1.0, 1.0)) / 3.14159, v = sqrt(asin(min(h, 1.0)) / 1.5708); c += (texture2D(tLut, vec2((a * ${(LU - 1).toFixed(1)} + 0.5) / ${LU.toFixed(1)}, (v * ${(LV - 1).toFixed(1)} + 0.5) / ${LV.toFixed(1)})).rgb * smoothstep(-0.32, -0.2, sun.y) + uNight * (1.0 + 0.9 * exp(-h * 5.0))) * (1.0 - uDay); }
-          c = mix(haze, c, smoothstep(-0.01, 0.045, d.y));
+          c = mix(haze, c, smoothstep(-0.01, 0.045, e)); // e: height above the true horizon, which sinks as you climb
           c += uSunC * vec3(1.0,0.82,0.55) * (pow(s, 7.0) * 0.12 + pow(s, 60.0) * 0.35) * (0.4 + 0.6 * exp(-h * 1.5)) * mix(0.55, 1.0, uDay) * mix(0.3, 1.0, uSee);       // glow round the sun
           if (uMoonL > 0.0) { float m = max(dot(d, uMoonD), 0.0); c += vec3(0.55,0.68,0.95) * (pow(m, 24.0) * 0.010 + pow(m, 700.0) * 0.045) * uMoonL; }
           if (d.y > 0.02) { vec2 q = d.xz / (d.y + 0.12); q += (vec2(ns(q * 1.7), ns(q * 1.7 + 9.0)) - 0.5) * 0.7;               // high thin cirrus
             float n = ns(q * vec2(1.1, 3.6)) * 0.5 + ns(q * vec2(2.6, 9.0) + 4.0) * 0.3 + ns(q * vec2(6.0, 21.0) + 8.0) * 0.2;
             float m = smoothstep(0.5, 0.82, n) * smoothstep(0.35, 0.7, ns(q * 0.45 + 2.0)) * smoothstep(0.02, 0.2, d.y); c = mix(c, uCir * (vec3(0.86,0.9,0.96) + vec3(0.8,0.7,0.5) * pow(s, 12.0)), m * 0.3); }
-          c *= (1.0 - space); vec3 dc = mix(uSunC / max(max(uSunC.r, uSunC.g), 1e-3), vec3(1.0), 0.15) * smoothstep(-0.03, 0.0, sun.y); // the disc stays bright to the end, only redder
+          c *= (1.0 - space); c += haze * mix(vec3(0.30, 0.55, 1.0), vec3(1.0), exp(-h * 90.0)) * exp(-h * 42.0) * space; vec3 dc = mix(uSunC / max(max(uSunC.r, uSunC.g), 1e-3), vec3(1.0), 0.15) * smoothstep(-0.03, 0.0, sun.y); // the disc stays bright to the end, only redder
           c += dc * vec3(1.0,0.93,0.8) * (smoothstep(0.999925, 0.999965, s) * mix(14.0, 45.0, uDay) + pow(s, 5000.0) * 3.0) * disc * uSee * uSee * step(-0.012, d.y);
           c = mix(c, uFogA, uIn);
           gl_FragColor = vec4(c * gain, 1.0);

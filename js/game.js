@@ -56,30 +56,8 @@
   const scene = new T.Scene(); scene.fog = new T.FogExp2(0xa9c3dc, 0.000042);
   const camera = g.camera = new T.PerspectiveCamera(60, 1, 0.5, 3e7);
   const sky = G.makeSky(); sky.scale.setScalar(120); scene.add(sky);
-  // ---------- space: stars, a curved Earth far below, and the Moon
-  const stars = G.Sky.makeStars(), moon = G.Sky.makeMoon(G.MOON.r); scene.add(stars, moon); moon.bake(renderer); let glowMat = null;
-  (function buildGlobe() {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), img = x.createImageData(1024, 512);
-    for (let j = 0; j < 512; j++) for (let i = 0; i < 1024; i++) {
-      const n = G.fbm(i / 70, j / 70, 5), lat = Math.abs(j - 256) / 256, k = (j * 1024 + i) * 4, cl = G.fbm(i / 40 + 50, j / 22 + 9, 4);
-      let r = 14, gg = 52, b = 104;
-      if (n > 0.6) { const t = Math.min(1, (n - 0.6) * 6), dry = Math.max(0, G.fbm(i / 120 + 7, j / 120, 2) - 0.45) * 2; r = 40 + t * 30 + dry * 120; gg = 86 + t * 20 + dry * 50; b = 40 + dry * 30; }
-      if (lat > 0.86) { r = gg = b = 235; }
-      if (cl > 0.6) { const t = Math.min(1, (cl - 0.6) * 5) * 0.8; r += (245 - r) * t; gg += (245 - gg) * t; b += (248 - b) * t; }
-      img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = 255;
-    }
-    x.putImageData(img, 0, 0);
-    x.fillStyle = 'rgb(14,52,104)'; [256, 768].forEach((u) => { x.beginPath(); x.arc(u, 256, 16, 0, 7); x.fill(); }); // open ocean under the play area
-    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-    const R = 6371000, geo = new T.SphereGeometry(R, 160, 120); geo.rotateX(Math.PI / 2);
-    const globe = new T.Mesh(geo, new T.MeshLambertMaterial({ map: tex }));
-    globe.position.set(0, -R - 90, 0); globe.frustumCulled = false; scene.add(globe);
-    const glow = new T.Mesh(new T.SphereGeometry(R * 1.012, 96, 72), new T.MeshBasicMaterial({ color: 0x6fb4ff, transparent: true, opacity: 0.16, side: T.BackSide, depthWrite: false, fog: false }));
-    glow.material.onBeforeCompile = (sh) => { // the glow of the air is hidden behind rain and cloud like the sky is
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <project_vertex>', '#include <project_vertex>\nvGw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGw;').replace('#include <opaque_fragment>', 'if (uWx[0].x > 0.5) diffuseColor.a *= 1.0 - wxGet(normalize(vGw - cameraPosition) * 160000.0).y;\n#include <opaque_fragment>'); };
-    glowMat = glow.material; glowMat.userData.c = glowMat.color.clone(); glow.position.copy(globe.position); glow.frustumCulled = false; scene.add(glow);
-  })();
+  // ---------- space: stars and the Moon (the round Earth is part of the map: js/lands.js)
+  const stars = G.Sky.makeStars(), moon = G.Sky.makeMoon(G.MOON.r); scene.add(stars, moon); moon.bake(renderer);
   const envScene = new T.Scene(), envSky = G.makeSky(1.25); envScene.add(envSky);
   const pm = new T.PMREMGenerator(renderer), envRT = pm.fromScene(envScene, 0, 1, 5000); scene.environment = envRT.texture;
   // what the glass towers see: the same sky over streets and a ring of other buildings, so their facades have something to mirror
@@ -313,7 +291,7 @@
     if (code === 'KeyX' && g.ammo.length) { g.weaponIdx = (g.weaponIdx + 1) % g.ammo.length; msg('Selected ' + g.currentWeapon().def.name); G.audio.beep(900, 0.05, 0.1); }
     { const t = G.Lights.press(code, save.lights, g.model, f.gear); if (t) { msg(t); persist(); } }
     if (code === 'KeyR') restart();
-    if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : 6000;
+    if (code === 'KeyN') g.mapRange = g.mapRange === 6000 ? 12000 : g.mapRange === 12000 ? 30000 : g.mapRange === 30000 ? 60000 : g.mapRange === 60000 ? 300000 : 6000;
     if (code === 'Home') { g.camYaw = 0; g.camPitch = 0; }
   }
   // joystick and gamepad: buttons act as their keys in flight; in the hangar and on the pause and summary screens they drive the menu
@@ -1035,7 +1013,7 @@
   function daylight(dt, hdr, space) {
     const K = G.Sky; K.update(dt, camera, g.weather, G.fx, !!g.spec.rocket, hdr); reflections();
     const h = renderer.getDrawingBufferSize(_v2).y, px = Math.max(0.7, h / 1080), a = K.amb, l = K.light, su = stars.material.uniforms; scene.fog.color.copy(K.U.uFogD.value);
-    hemi.color.setRGB(hemiS.r * a[0], hemiS.g * a[1], hemiS.b * a[2]); hemi.groundColor.setRGB(hemiG.r * a[0], hemiG.g * a[1], hemiG.b * a[2]); sun.color.setRGB(sunBase.r * l[0], sunBase.g * l[1], sunBase.b * l[2]); glowMat.color.setRGB(glowMat.userData.c.r * a[0], glowMat.userData.c.g * a[1], glowMat.userData.c.b * a[2]); glowMat.opacity = 0.16 * (1 - K.U.uIn.value);
+    hemi.color.setRGB(hemiS.r * a[0], hemiS.g * a[1], hemiS.b * a[2]); hemi.groundColor.setRGB(hemiG.r * a[0], hemiG.g * a[1], hemiG.b * a[2]); sun.color.setRGB(sunBase.r * l[0], sunBase.g * l[1], sunBase.b * l[2]);
     su.on.value = Math.max(K.dark * (1 - 0.3 * K.moonUp), G.smoothstep(0.35, 1, space)); su.space.value = space; su.px.value = px; su.time.value = g.time % 1000; stars.visible = su.on.value > 0.004; if (stars.visible) stars.turn(K.lst);
     moon.set(camera.position, !!g.spec.rocket, space, K.sun); su.mr.value = g.spec.rocket ? Math.asin(Math.min(1, moon.matrix.getMaxScaleOnAxis() * moon.R / moon.position.distanceTo(camera.position))) : moon.ang;
     const lu = g.world.lampMesh.material.uniforms; lu.px.value = px; lu.foc.value = h / (2 * Math.tan(camera.fov * 0.008727)); lu.time.value = g.time % 1000; lu.dens.value = Math.max((g.fogBase || 0.000042) * 0.6 * (1 - space), K.inside * K.inside * 0.011);
@@ -1057,12 +1035,12 @@
     const K = G.Sky, hdr = !!(g.post && eff().post), space = G.smoothstep(14000, 75000, camera.position.y); daylight(dt, hdr, space);
     const cpg = g.model.userData.cp; if (cpg && cpg.glass) cpg.glass.uniforms.sunV.value.copy(G.SUN).transformDirection(camera.matrixWorldInverse); // sun glint on the canopy
     sky.position.copy(camera.position);
-    sky.material.uniforms.space.value = space;
-    const clear = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000); scene.fog.density = Math.max(clear, K.inside * K.inside * 0.011); // in the thick of a cloud you see about 150 m
+    sky.material.uniforms.space.value = space; const ch = Math.max(0, camera.position.y); sky.material.uniforms.dip.value = Math.sqrt(1 - Math.pow(6371000 / (6371000 + ch), 2)); G.Lands.anchor(camera.position);
+    const clear = (g.fogBase || 0.000042) * (1 - space) * (1 - space) * Math.exp(-Math.max(0, camera.position.y) / 30000); scene.fog.density = Math.max(g.fogBase || 0.000042, K.inside * K.inside * 0.011); // in the thick of a cloud you see about 150 m
     sun.position.copy(at).addScaledVector(G.SUN, 500); sun.target.position.copy(at);
     const far = g.farShadow; if (far) { _a.set(0, 0, -1).applyQuaternion(camera.quaternion); if (far.update(dt, camera.position, _a, !!eff().shadows, g.world.farDirty)) g.world.farDirty = false; }
     g.weather.frame(dt, camera, 2 * Math.tan(camera.fov * 0.008727) / renderer.getDrawingBufferSize(_v2).y, clear, hdr, eff().fx);
-    fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, scene.fog, clamp(g.world.groundHeight(at.x, at.z), G.SEA, 0));
+    fx.setView(renderer.getDrawingBufferSize(_v2).y, camera, { density: Math.max(clear, K.inside * K.inside * 0.011) }, clamp(g.world.groundHeight(at.x, at.z), G.SEA, 0));
   }
 
   // The aircraft has flown into a building. What happens to the building depends on how heavy and fast the aircraft was
@@ -1229,7 +1207,7 @@
   // overlay opacities are only written when they actually change, so an idle overlay costs no style work
   const elObj = $('objective'), elVig = $('vig'), elFlash = $('flash'), setOp = (el, v) => { v = Math.round(v * 200) / 200; if (el._op !== v) { el._op = v; el.style.opacity = v; } };
   function renderWorld() {
-    const cp = g.model && g.model.userData.cockpit; g.world.view(camera); if (g.state === 'cine' && cp) cp.visible = false;
+    const cp = g.model && g.model.userData.cockpit; g.world.view(camera, scene.fog.density); if (g.state === 'cine' && cp) cp.visible = false;
     if (cp && cp.visible && g.view === 1) g.cabin.update(cp, g.model.userData.cp.light, camera, eff().shadows);
     if (g.post && eff().post) { g.post.render(camera, !!(cp && cp.visible && g.view === 1), G.fx.shocks.map((k) => ({ p: k.p, r: k.r, k: k.k }))); return; }
     if (g.post) g.post.back.visible = false; renderer.setRenderTarget(null); renderer.render(scene, camera);
