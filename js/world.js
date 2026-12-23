@@ -341,9 +341,10 @@
   function makeSky(k) { // k: brightness, for the copy that lights the scene
     const mat = new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
-      uniforms: { sun: { value: SUN }, space: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, haze: { value: new T.Color(0xa9c3dc) } },
+      uniforms: { sun: { value: SUN }, space: { value: 0 }, gain: { value: k || 1 }, disc: { value: k ? 0 : 1 }, haze: { value: new T.Color(0xa9c3dc) }, uWx: k ? { value: Array.from({ length: G.WX.u.value.length }, () => new T.Vector4()) } : G.WX.u, uWxT: G.WX.t },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p; }',
-      fragmentShader: `varying vec3 vDir; uniform vec3 sun; uniform float space; uniform float gain; uniform float disc; uniform vec3 haze;
+      fragmentShader: `#include <common>
+        varying vec3 vDir; uniform vec3 sun; uniform float space; uniform float gain; uniform float disc; uniform vec3 haze;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
         void main(){ vec3 d = normalize(vDir); float h = max(d.y, 0.0), s = max(dot(d, sun), 0.0);
@@ -358,6 +359,7 @@
           gl_FragColor = vec4(c * gain, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          if (uWx[0].x > 0.5) { vec3 w = wxSee(wxGet(d * 160000.0)); if (w.y > 0.0) gl_FragColor.rgb = wxMix(gl_FragColor.rgb, uWx[0].z < 0.9 ? pow(haze, vec3(0.4545)) : haze, w, uWx[0].z); }
         }`
     });
     const m = new T.Mesh(new T.SphereGeometry(1000, 32, 16), mat);
@@ -587,7 +589,7 @@
               sl += bump; gN = normalize(vec3(sl.x, sqrt(max(1.0 - dot(sl, sl), 0.06)), sl.y));
             }`)
           .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
-          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vTp.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(0.10, 0.10, 0.08), vec3(0.17, 0.25, 0.38), gN.y * 0.5 + 0.5);');
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= cloudShade(vTp.xz); reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.38 + 0.62 * gWx) * mix(vec3(0.10, 0.10, 0.08), vec3(0.17, 0.25, 0.38), gN.y * 0.5 + 0.5);');
       };
       G.sunShadow(landMat);
       this.land = new TR.Land(this.scene, hs, SIZE, landMat); heightU.value = this.land.tex;

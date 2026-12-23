@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Boomber — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=34">
+<link rel="stylesheet" href="css/style.css?v=37">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -52,6 +52,7 @@
       <label class="sand sel">Land at <select id="lWhere"></select></label>
       <label class="sand sel">Approach <select id="lDist"><option value="9000">Long final — 9 km</option><option value="5000">Short final — 5 km</option></select></label>
     </div>
+    <label class="sand sel" title="Random can be clear, rain, storms or fog, each over part of the map">Weather <select id="weather"></select></label>
     <div class="brief" id="mBrief"></div>
     <div class="best" id="modeBest"></div>
     <div class="go">
@@ -106,6 +107,7 @@
     <tr><td>C</td><td>Flares</td></tr>
     <tr><td>Mouse</td><td>Look around (click to capture) · wheel zoom · right-click recentre</td></tr>
     <tr><td>V</td><td>Cockpit / external view</td></tr>
+    <tr><td>T</td><td>Change the weather (random, clear, rain, storms, fog)</td></tr>
     <tr><td>N · M · P · R · H</td><td>Map range (6 / 12 / 30 / 60 km) · mute · pause · restart · this help</td></tr>
     <tr><td>Joystick</td><td>Stick fly · twist rudder · lever throttle · trigger bomb</td></tr>
     <tr><td>Gamepad</td><td>Left stick fly · right stick look · RT / LT throttle · A bomb · the rest is in Joystick setup</td></tr>
@@ -149,23 +151,24 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=34"></script>
-<script src="js/data.js?v=34"></script>
-<script src="js/physics.js?v=34"></script>
-<script src="js/airframe.js?v=34"></script>
-<script src="js/fleet.js?v=34"></script>
-<script src="js/cockpit.js?v=34"></script>
-<script src="js/models.js?v=34"></script>
-<script src="js/render.js?v=34"></script>
-<script src="js/terrain.js?v=34"></script>
-<script src="js/world.js?v=34"></script>
-<script src="js/city.js?v=34"></script>
-<script src="js/devhouse.js?v=34"></script>
-<script src="js/shatter.js?v=34"></script>
-<script src="js/effects.js?v=34"></script>
-<script src="js/audio.js?v=34"></script>
-<script src="js/hud.js?v=34"></script>
-<script src="js/joystick.js?v=34"></script>
-<script src="js/game.js?v=34"></script>
+<script src="lib/three.min.js?v=37"></script>
+<script src="js/data.js?v=37"></script>
+<script src="js/physics.js?v=37"></script>
+<script src="js/airframe.js?v=37"></script>
+<script src="js/fleet.js?v=37"></script>
+<script src="js/cockpit.js?v=37"></script>
+<script src="js/models.js?v=37"></script>
+<script src="js/render.js?v=37"></script>
+<script src="js/weather.js?v=37"></script>
+<script src="js/terrain.js?v=37"></script>
+<script src="js/world.js?v=37"></script>
+<script src="js/city.js?v=37"></script>
+<script src="js/devhouse.js?v=37"></script>
+<script src="js/shatter.js?v=37"></script>
+<script src="js/effects.js?v=37"></script>
+<script src="js/audio.js?v=37"></script>
+<script src="js/hud.js?v=37"></script>
+<script src="js/joystick.js?v=37"></script>
+<script src="js/game.js?v=37"></script>
 </body>
 </html>

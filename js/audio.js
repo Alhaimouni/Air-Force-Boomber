@@ -45,10 +45,11 @@
       this.oscS = c.createOscillator(); this.oscS.type = 'sawtooth'; this.oscS.frequency.value = 210; this.oscS.start();
       this.servo = chain(this.oscS, 'bandpass', 900, 3, this.master);
       this.dragN = chain(src(this.brown), 'lowpass', 260, 0.8, this.master);
+      this.rainN = chain(src(this.white), 'bandpass', 3200, 0.4, this.master); // rain drumming on the skin
     }
     setAircraft(spec) { this.snd = spec.sound; if (this.ctx) { this.osc1.type = this.osc2.type = spec.sound.whine[3]; } this.boomArmed = true; }
     toggleMute() { this.muted = !this.muted; if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ctx.currentTime, 0.05); return this.muted; }
-    silence() { if (!this.ctx) return; const t = this.ctx.currentTime; [this.engBus, this.wind.g, this.buffet.g, this.hiss.g, this.servo.g, this.dragN.g].forEach((g) => g.gain.setTargetAtTime(0, t, 0.15)); this.buffetLfo.gain.setTargetAtTime(0, t, 0.1); }
+    silence() { if (!this.ctx) return; const t = this.ctx.currentTime; [this.engBus, this.wind.g, this.buffet.g, this.hiss.g, this.servo.g, this.dragN.g, this.rainN.g].forEach((g) => g.gain.setTargetAtTime(0, t, 0.15)); this.buffetLfo.gain.setTargetAtTime(0, t, 0.1); }
 
     // st: {rpm, ab, V, mach, cockpit, rear (-1..1 camera behind aircraft), active}
     update(st, dt) {
@@ -75,6 +76,7 @@
       this.transonic = tr;
       set(this.oscS.frequency, st.gearMove ? 210 : 330, 0.03);
       set(this.servo.g.gain, st.active ? (st.gearMove ? 0.04 : st.flapMove ? 0.02 : 0) * (st.cockpit ? 1 : 0.5) : 0, 0.05);
+      const rn = clamp((st.rain || 0) / 60, 0, 1); set(this.rainN.f.frequency, st.cockpit ? 1500 : 3600); set(this.rainN.g.gain, st.active ? Math.sqrt(rn) * (0.05 + 0.13 * clamp(st.V / 150, 0, 1)) : 0, 0.4);
       set(this.dragN.g.gain, st.active ? Math.min(0.7, (st.buffet || 0) * 1.1) : 0, 0.15);
       if (st.mach > 1.0 && this.boomArmed && st.active) { this.boomArmed = false; this.sonicBoom(); this.boomed = true; }
       if (st.mach < 0.94) this.boomArmed = true;
@@ -104,6 +106,11 @@
       this._burst(t, 0.35 + far, 2400 * (1 - far * 0.9), vol * (1 - far * 0.7), this.white);
       this._burst(t, 1.6 + scale * 0.5 + far * 2, 320 * (1 - far * 0.5), vol * 1.4);
       this._tone(t, 0.7, 85, 30, vol);
+    }
+    thunder(dist, ground) { // a crack close by; from far off only the low rumble is left, arriving 3 seconds later for every kilometre
+      if (!this.ctx || dist > 16000) return; const t = this.ctx.currentTime + dist / 343, n = clamp(1 - dist / 16000, 0, 1), v = n * n * 0.9;
+      if (dist < 2500 && ground) { const k = 1 - dist / 2500; this._burst(t, 0.25, 7000, 1.5 * k, this.white); this._burst(t + 0.05, 0.6, 2600, k, this.white); }
+      for (let i = 0, d = 0; i < 5; i++) { this._burst(t + d, 1.6 + Math.random() * 2.4, 260 * n + 70, v * (0.4 + Math.random() * 0.7)); d += 0.25 + Math.random() * 0.9; }
     }
     glass(dist, scale) { // panes bursting, then a long rain of pieces hitting the street
       if (!this.ctx) return; const t = this.ctx.currentTime + dist / 343, vol = clamp(scale * 110 / (dist + 90), 0, 0.9); if (vol < 0.02) return;

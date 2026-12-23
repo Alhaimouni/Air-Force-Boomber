@@ -148,10 +148,13 @@
     }`;
   const GFS = `#include <common>
     #include <logdepthbuf_pars_fragment>
-    uniform vec3 tint; uniform vec3 sunV; uniform float haze; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+    uniform vec3 tint; uniform vec3 sunV; uniform float haze; uniform vec3 wet; varying vec3 vN; varying vec3 vV; varying vec3 vP;
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     // hair-fine polishing scratches: short arcs that only show where the sun catches them
     float scr(vec2 p){ vec2 c = floor(p), q = fract(p) - 0.5; float a = hsh(c) * 6.28, l = dot(q, vec2(cos(a), sin(a))), d = abs(dot(q, vec2(-sin(a), cos(a))) + l * l * (hsh(c + 3.1) - 0.5)); return (1.0 - smoothstep(0.0, 0.012, d)) * step(abs(l), 0.32) * step(0.55, hsh(c + 7.7)); }
+    // rain on the glass: beads that sit still when slow and run back in streaks as the airflow picks up
+    float beads(vec2 p, float n){ p.y *= mix(1.0, 0.3, wet.z); p.y -= wet.y * wet.z * (1.5 + 2.0 * hsh(vec2(floor(p.x), 3.0))) * 6.0; vec2 c = floor(p); float h = hsh(c + n), t = fract(h * 9.0 + wet.y * mix(0.25, 1.2, h)); vec2 q = fract(p) - 0.5 - (vec2(hsh(c + 1.3), hsh(c + 4.1)) - 0.5) * 0.6;
+      float r = 0.07 + 0.13 * hsh(c + 8.8); return step(h, wet.x * 0.75) * (smoothstep(r, r * 0.6, length(q)) * (0.35 + 0.65 * smoothstep(-r, r, q.x + q.y))) * (1.0 - t); }
     void main(){
       #include <logdepthbuf_fragment>
       vec3 n = normalize(vN), v = normalize(vV); if (dot(n, v) < 0.0) n = -n;
@@ -160,8 +163,9 @@
       float s = (scr(vP.xz * 23.0) + scr(vP.zy * 31.0 + 4.0)) * pow(sd, 5.0);
       vec3 c = mix(tint, vec3(0.86, 0.93, 1.0), clamp(f * 0.7 + glare * 0.5, 0.0, 1.0)) + glint * 1.4 + s * 0.4;
       float a = haze + f * 0.3 + glare * 0.1 + glint * 0.6 + s * 0.35;
+      if (wet.x > 0.01) { vec2 q = abs(vP.x) > 0.3 ? vec2(vP.y, vP.z) : vec2(vP.x, vP.z - vP.y); float b = beads(q * 34.0, 0.0) + beads(q * 61.0 + 9.0, 5.0) * 0.7; c = mix(c, vec3(0.62, 0.68, 0.74), min(1.0, b)); a += b * 0.32 + wet.x * 0.03; }
       gl_FragColor = vec4(c, clamp(a, 0.0, 0.85)); }`;
-  const insideGlass = (tint, haze) => new T.ShaderMaterial({ uniforms: { tint: { value: tint.clone().lerp(new T.Color(0x9fc6e6), 0.5) }, sunV: { value: new V3(0, 1, 0) }, haze: { value: haze } }, vertexShader: GVS, fragmentShader: GFS, transparent: true, depthWrite: false, side: T.DoubleSide });
+  const insideGlass = (tint, haze) => new T.ShaderMaterial({ uniforms: { tint: { value: tint.clone().lerp(new T.Color(0x9fc6e6), 0.5) }, sunV: { value: new V3(0, 1, 0) }, haze: { value: haze }, wet: G.WX.glass }, vertexShader: GVS, fragmentShader: GFS, transparent: true, depthWrite: false, side: T.DoubleSide });
 
   // ---------- building one
   K.addCockpit = function (model, s) {
