@@ -165,12 +165,12 @@
       o.material = mat;
     });
     if (spec.rocket || !lights) return;
-    // everything below is bolted to the finished skin: its height is measured, not guessed
-    m.updateMatrixWorld(true); const k = clamp(spec.span / 12, 0.8, 2.4), lg = new T.SphereGeometry(0.055 * k, 12, 8), cv = (o) => o.userData.fpHide;
+    // everything below is bolted to the finished skin: its height is measured, not guessed. The player's own aircraft has its real lights (lights.js)
+    m.updateMatrixWorld(true); const cv = (o) => o.userData.fpHide; if (!detail) { const k = clamp(spec.span / 12, 0.8, 2.4), lg = new T.SphereGeometry(0.055 * k, 12, 8);
     if (ud.tipAt) { const t = ud.tipAt, r = new T.Mesh(lg, G.navMats.green), l = new T.Mesh(lg, G.navMats.red); r.scale.z = l.scale.z = 1.8; r.position.set(t.x, t.y + 0.01, t.z); l.position.set(-t.x, t.y + 0.01, t.z); m.add(r, l); }
     { let hit = null; for (let y = -1.2; y < 4; y += 0.08) { const z = K.behind(ud.core || m, 0, y); if (z != null && z > 0 && (!hit || z > hit[1] + 0.01)) hit = [y, z, y]; else if (hit && z != null && z > hit[1] - 0.01) hit[2] = y; } if (hit) m.add(at(new T.Mesh(lg, G.navMats.white), 0, (hit[0] + hit[2]) / 2, hit[1] - 0.01)); }
     { const y = K.under(m, 0, 0); if (y != null) m.add(at(new T.Mesh(lg, G.navMats.beacon), 0, y, 0)); const zt = big ? -spec.length * 0.05 : 1.2, yt = K.over(m, 0, zt, cv); if (yt != null) m.add(at(new T.Mesh(lg, G.navMats.beacon), 0, yt, zt)); }
-    if (!detail) return;
+      return; }
     const blade = (z, h, c, up) => { const y = up ? K.over(m, 0, z, cv) : K.under(m, 0, z); if (y == null) return; const f = K.fin([[0, -0.06], [c * 0.55, h], [c, h], [c * 1.05, -0.06]], c * 0.12, M.seal); f.position.set(0, y, z); if (!up) f.scale.y = -1; m.add(f); };
     if (!big) { // fighters: pilot and seat, blade antennas, bombs on wing pylons
       const e = spec.cam.cockpit, core = ud.core || m, hp = (o, x, y, z) => { o.userData.fpHide = true; o.position.set(e[0] + (x || 0), e[1] + (y || 0), e[2] + (z || 0)); core.add(o); return o; }, wrap = (o) => { const g = new T.Group(); g.add(o); return g; };
@@ -254,7 +254,6 @@
         const wa = -A.spin / l.r; l.wheels.forEach((w) => { w.rotation.x = wa; });
       }
       ud.brakeMat.emissiveIntensity = clamp((st.brakeTemp - 260) / 420, 0, 1) * 3;
-      ud.lampMat.color.setHex(gr > 0.97 ? 0xfff6d8 : 0x30343a);
     }
     const P = ud.cp;
     if (P && ud.cockpit && ud.cockpit.visible) {
@@ -306,7 +305,7 @@
     if (!ud.gear) decorate(m, spec, opt, info); else { decorate(m, spec, opt, info); m.add(ud.gear); const paintDoor = new Map(); ud.gear.traverse((o) => { if (o.isMesh && !o.material.userData.noPaint) { if (!paintDoor.has(o.material)) { const q = o.material.clone(); q.userData = { noPaint: true }; if (!spec.civil) q.color.copy(ud.baseColor); paintDoor.set(o.material, q); } o.material = paintDoor.get(o.material); } }); }
     m.traverse((o) => { if (o.isMesh) o.castShadow = o.material.blending !== T.AdditiveBlending && !o.userData.noCast && nav.indexOf(o.material) < 0; });
     if (!opt.noCockpit && !spec.rocket) K.addCockpit(m, spec);
-    if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); bake(m); }
+    if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); G.Lights.mount(m, spec); bake(m); }
     return m;
   };
 

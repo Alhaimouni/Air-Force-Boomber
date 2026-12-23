@@ -6,7 +6,7 @@
   const AXES = [['pitch', 'Pitch (pull back = nose up)'], ['roll', 'Roll'], ['yaw', 'Rudder'], ['thr', 'Throttle lever']];
   // id, label, the keyboard key it stands for ('' = analogue, read by the flight loop)
   const ACTIONS = [['bomb', 'Release bomb', 'Space'], ['weapon', 'Switch weapon', 'KeyX'], ['flares', 'Flares', 'KeyC'], ['gear', 'Landing gear', 'KeyG'], ['flaps', 'Flaps', 'KeyF'], ['brake', 'Brakes / air brake', 'KeyB'],
-    ['view', 'Cockpit / external view', 'KeyV'], ['centre', 'Recentre view', 'Home'], ['map', 'Map range', 'KeyN'], ['pause', 'Pause', 'KeyP'], ['thrUp', 'Throttle up', ''], ['thrDn', 'Throttle down', ''], ['rudL', 'Rudder left', ''], ['rudR', 'Rudder right', '']];
+    ['view', 'Cockpit / external view', 'KeyV'], ['centre', 'Recentre view', 'Home'], ['map', 'Map range', 'KeyN'], ['lights', 'All lights on / off', 'KeyL'], ['pause', 'Pause', 'KeyP'], ['thrUp', 'Throttle up', ''], ['thrDn', 'Throttle down', ''], ['rudL', 'Rudder left', ''], ['rudR', 'Rudder right', '']];
 
   let saved = {};
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') saved = s; } catch (e) { /* no save */ }
