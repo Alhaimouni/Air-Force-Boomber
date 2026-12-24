@@ -28,6 +28,7 @@
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); if (paint) g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
   }
   K.skin = skin;
+  K.sdf = { SM, cone, ell, mix3, lin }; // for the people on foot (js/people.js)
 
   // ---------- a right hand closed round a bar of radius r standing along +Y at the origin: palm on +X, fingers over the front (-Z), wrist
   // toward +Z. o: { r, civ, trig: index finger on a trigger, stick: thumb over the back of the grip }. fd is the way the forearm leaves.

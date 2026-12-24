@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const T = THREE, V3 = T.Vector3, clamp = G.clamp, PI = Math.PI;
-  const R = 0.28, EYE = 1.64, JOG = 4.2, RUN = 10.5, STEP = 0.55; // metres, metres per second
+  const R = 0.28, EYE = 1.64, JOG = 2, RUN = 7.6, STEP = 0.55; // metres, metres per second
   const GREEN = '#6dff8f';
 
   // ---------- the aircraft parked at each airport, on a flight line beside the take-off end of the runway
@@ -34,31 +34,8 @@
     for (let i = 0; i < L.length; i++) { const e = L[i], dx = cam.x - e.x, dy = cam.y - e.y, dz = cam.z - e.z, lim = Math.max(e.spec.span, 14) * 420 * lod; e.model.visible = !e.out && dx * dx + dy * dy + dz * dz < lim * lim; }
   };
 
-  // ---------- the pilot: flight suit, harness, boots and sunglasses, with joints at hips, knees, shoulders and elbows; faces +z
-  function pilot() {
-    const P = G.Parts, SPH = new T.SphereGeometry(1, 14, 10), SUIT = 0x59633f, DARK = 0x3c432c, SKIN = 0xd9a47c, BOOT = 0x1f1a17, HAIR = 0x241812, mat = G.sunShadow(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-    const root = new T.Group(), joint = (par, x, y, z, fill) => { const j = new T.Group(), p = new P(); j.position.set(x, y, z); fill(p); j.add(p.mesh(mat)); par.add(j); return j; };
-    const body = joint(root, 0, 0.93, 0, (m) => {
-      m.at(new T.LatheGeometry([[0, -0.1], [0.15, -0.09], [0.165, 0.02], [0.15, 0.14], [0.175, 0.34], [0.19, 0.46], [0.15, 0.54], [0.07, 0.59], [0, 0.6]].map((p) => new T.Vector2(p[0], p[1])), 20), SUIT, 0, 0, 0, 1, 1, 0.66);
-      m.at(new T.CylinderGeometry(0.163, 0.166, 0.05, 20), DARK, 0, 0.06, 0, 1, 1, 0.68); m.box(0xb8a878, 0, 0.06, 0.115, 0.05, 0.04, 0.015);
-      [-1, 1].forEach((s) => { m.box(DARK, s * 0.09, 0.32, 0.108, 0.035, 0.36, 0.02, -0.06, 0, 0); m.box(DARK, s * 0.09, 0.32, -0.112, 0.035, 0.36, 0.02, 0.06, 0, 0); m.box(0x49522f, s * 0.085, 0.36, 0.125, 0.085, 0.1, 0.02); });
-      m.box(0xd8b04a, -0.085, 0.43, 0.13, 0.06, 0.02, 0.012); m.box(0xc22f3f, 0.085, 0.45, 0.128, 0.05, 0.035, 0.012);
-      m.limb(SKIN, [0, 0.56, 0], [0, 0.68, 0], 0.054, 0.05); m.at(SPH, SKIN, 0, 0.76, 0, 0.088, 0.118, 0.1); m.at(SPH, SKIN, 0, 0.75, 0.1, 0.014, 0.02, 0.018); [-1, 1].forEach((s) => m.at(SPH, SKIN, s * 0.088, 0.76, 0, 0.014, 0.028, 0.018));
-      m.at(SPH, HAIR, 0, 0.805, -0.018, 0.098, 0.095, 0.105); m.at(SPH, HAIR, 0, 0.86, 0.035, 0.075, 0.035, 0.06);
-      [-1, 1].forEach((s) => { m.at(SPH, 0x101214, s * 0.036, 0.775, 0.086, 0.032, 0.024, 0.014); m.box(0x9a8a50, s * 0.078, 0.782, 0.04, 0.006, 0.006, 0.1); }); m.box(0x9a8a50, 0, 0.785, 0.099, 0.03, 0.006, 0.006); m.box(0x8a4a40, 0, 0.715, 0.092, 0.04, 0.007, 0.01);
-    });
-    const arm = (s) => { const up = joint(body, s * 0.2, 0.47, 0, (m) => { m.limb(SUIT, [0, 0, 0], [s * 0.03, -0.28, 0], 0.063, 0.05); m.box(0x2f5a8a, s * 0.057, -0.09, 0, 0.012, 0.07, 0.07); }); const lo = joint(up, s * 0.03, -0.28, 0, (m) => { m.limb(SUIT, [0, 0, 0], [0, -0.22, 0], 0.05, 0.038); m.at(SPH, SKIN, 0, -0.29, 0, 0.034, 0.06, 0.042); }); return [up, lo]; };
-    const leg = (s) => { const up = joint(root, s * 0.095, 0.9, 0, (m) => { m.limb(SUIT, [0, 0, 0], [0, -0.42, 0], 0.09, 0.066); m.box(0x49522f, s * 0.07, -0.24, 0.01, 0.03, 0.14, 0.1); }); const lo = joint(up, 0, -0.42, 0, (m) => { m.limb(SUIT, [0, 0, 0], [0, -0.26, 0], 0.066, 0.056); m.limb(BOOT, [0, -0.27, 0], [0, -0.4, 0], 0.062, 0.058); m.at(SPH, BOOT, 0, -0.43, 0.05, 0.054, 0.05, 0.135); }); return [up, lo]; };
-    const A = [arm(-1), arm(1)], L = [leg(-1), leg(1)];
-    return { root, pose(ph, k, air) { // ph: where in the stride, k: 0 standing .. 1 running
-      const w = Math.min(1, k * 2.2), s = Math.sin(ph), sw = (0.42 + 0.45 * k) * w;
-      [s, -s].forEach((q, i) => { L[i][0].rotation.x = air ? (i ? -0.7 : 0.2) : -q * sw; L[i][1].rotation.x = air ? 0.8 : Math.max(0, (i ? -1 : 1) * Math.cos(ph)) * -0 + Math.max(0, Math.cos(ph + (i ? PI : 0))) * (0.5 + 1.0 * k) * w + 0.04; A[i][0].rotation.x = q * sw * 0.9; A[i][0].rotation.z = (i ? 1 : -1) * (0.06 + (air ? 0.5 : 0)); A[i][1].rotation.x = -(0.12 + 1.1 * k * w); });
-      body.rotation.x = 0.16 * k * w; root.children[0].position.y = 0.93 + Math.abs(Math.cos(ph)) * 0.035 * w;
-    } };
-  }
-
   // ---------- state
-  let g, api, man = null, house, first = false, vy = 0, ground = true, stride = 0, speed = 0, face = 0, near = null, inside = false, wasIn = false, greeted = false, stepT = 0, left = [], camD = 4;
+  let g, api, man = null, house, first = false, vy = 0, ground = true, step = 0, speed = 0, face = 0, near = null, inside = false, wasIn = false, greeted = false, left = [], camD = 4;
   const pos = new V3(), _a = new V3(), _b = new V3(), _l = new V3(), _c = new V3(), _e = new T.Euler(0, 0, 0, 'YXZ');
   const yawOf = (q) => _e.setFromQuaternion(q, 'YXZ').y;
   const fuse = (s) => clamp(s.span * 0.045, 0.75, 2.8);
@@ -88,10 +65,10 @@
 
   const W = G.Walk = {
     pos,
-    init(game, a) { g = game; api = a; house = g.world.devhouse; man = pilot(); man.root.visible = false; g.scene.add(man.root); },
+    init(game, a) { g = game; api = a; house = g.world.devhouse; man = G.Person('pilot'); man.root.visible = false; g.scene.add(man.root); },
     // forget everyone and everything left standing about: a new flight begins, or it is back to the hangar
     reset() { if (!man) return; man.root.visible = false; left.forEach((e) => { if (e.model !== g.model) g.scene.remove(e.model); }); left = []; (g.world.parked || []).forEach((e) => { e.out = false; }); near = null; inside = false; },
-    get left() { return left; }, get near() { return near; }, get inside() { return inside; }, get first() { return first; },
+    get left() { return left; }, get person() { return man; }, get near() { return near; }, get inside() { return inside; }, get first() { return first; },
     // why the player cannot get out just now; '' if they can
     why() { const f = g.flight; return g.mode !== 'free' ? 'You can only get out in Free flight' : g.spec.rocket ? 'There is no ladder on the rocket' : !f.onGround ? 'Land first, then you can get out' : f.V > 1.5 ? 'Stop the aircraft first' : ''; },
     leave() {
@@ -130,14 +107,15 @@
       g.camYaw += ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) * 2.1 * dt - J.lookX * 2.4 * dt; g.camPitch = clamp(g.camPitch - J.lookY * 1.6 * dt, -1.35, 1.35);
       const m = Math.min(1, Math.hypot(side, fwd)), top = inside ? (run ? 3.4 : 2.2) : run ? RUN : JOG, a = g.camYaw, sx = -Math.sin(a) * fwd + Math.cos(a) * side, sz = -Math.cos(a) * fwd - Math.sin(a) * side, want = m > 0.05 ? m * top : 0;
       speed += (want - speed) * (1 - Math.exp(-(want > speed ? 6 : 11) * dt));
-      const x0 = pos.x, z0 = pos.z;
+      const x0 = pos.x, z0 = pos.z, face0 = face;
       if (want) { const to = Math.atan2(sx, sz); face += Math.atan2(Math.sin(to - face), Math.cos(to - face)) * (1 - Math.exp(-11 * dt)); }
       if (speed > 0.05) { const h = want ? Math.atan2(sx, sz) : face, n = Math.ceil(speed * dt / 0.12); for (let i = 0; i < n; i++) { const d = speed * dt / n, dx = Math.sin(h) * d, dz = Math.cos(h) * d; if (!move(pos.x + dx, pos.z + dz) && !move(pos.x + dx, pos.z)) move(pos.x, pos.z + dz); } } // slide along whatever is in the way
       const f = floorAt(pos.x, pos.z, pos.y);
       if (ground) { if (pos.y - f > STEP) ground = false; else pos.y += (f - pos.y) * (1 - Math.exp(-18 * dt)); }
       if (!ground) { vy -= 9.81 * dt; pos.y += vy * dt; if (pos.y <= f) { pos.y = f; vy = 0; ground = true; if (G.audio.step) G.audio.step(1.6); } }
-      const v = Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4), kk = clamp((v - 1) / (RUN - 1), 0, 1); stride += v * dt * (v > 6 ? 1.75 : 2.5); man.pose(stride, v < 0.15 ? 0 : 0.35 + 0.65 * kk, !ground);
-      if (ground && v > 0.5 && (stepT += v * dt * (v > 6 ? 1.75 : 2.5)) > PI) { stepT -= PI; G.audio.step(0.7 + kk * 0.6); }
+      const v = Math.hypot(pos.x - x0, pos.z - z0) / Math.max(dt, 1e-4), rel = Math.atan2(Math.sin(g.camYaw + PI - face), Math.cos(g.camYaw + PI - face));
+      man.update(dt, { v: v < 0.1 ? 0 : v, turn: (face - face0) / Math.max(dt, 1e-4), air: !ground, look: Math.abs(rel) < 1.9 ? [rel, g.camPitch * 0.7] : null });
+      const st = Math.floor(man.ph * 2); if (st !== step) { step = st; if (ground && v > 0.4) G.audio.step(clamp(0.45 + v * 0.1, 0.5, 1.2)); }
       // the house: its door, and whether this is indoors
       house.local(pos, _l); const by = Math.hypot(_l.x, _l.z) < 60; if (by) house.swing(dt, _l); else if (house.doorA) house.swing(dt, null); inside = by && house.within(_l);
       if (inside && !wasIn) { if (!greeted) { greeted = true; api.msg('Welcome home', 'big'); } } wasIn = inside;
