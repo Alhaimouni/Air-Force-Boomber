@@ -155,6 +155,24 @@
       x.fillText('WIND ' + wx.windText(wx.wind).toUpperCase() + (k ? '  ·  ' + k : '') + (vis < 9500 ? '  ·  VIS ' + (vis < 1000 ? Math.round(vis / 50) * 50 + ' M' : (vis / 1000).toFixed(1) + ' KM') : ''), mcx + mr + 14, H - 24);
     }
   }
+  // where a bomb released now will hit, with the seconds it takes to fall
+  function pipper(x, px, py, t) {
+    x.beginPath(); x.arc(px, py, 12, 0, 6.283); x.stroke(); x.fillRect(px - 1.5, py - 1.5, 3, 3);
+    x.textAlign = 'left'; x.fillText(t.toFixed(1) + 's', px + 17, py);
+  }
+  // the same from outside the aircraft: when that point is out of the picture, an arrow at the edge shows which way it lies
+  function outsideAim(g, x, W, H) {
+    if (!g.impact || !(g.ammoCount() > 0)) return;
+    x.strokeStyle = x.fillStyle = AMBER; x.lineWidth = 2;
+    if (proj(g, g.impact, A) && A[0] > 20 && A[0] < W - 20 && A[1] > 20 && A[1] < H - 20) pipper(x, A[0], A[1], g.impactT);
+    else {
+      _d.copy(g.impact).applyMatrix4(g.camera.matrixWorldInverse); const dx = _d.x, dy = -_d.y, k = Math.min((W / 2 - 40) / Math.max(1e-6, Math.abs(dx)), (H / 2 - 40) / Math.max(1e-6, Math.abs(dy)));
+      const px = W / 2 + dx * k, py = H / 2 + dy * k;
+      x.save(); x.translate(px, py); x.rotate(Math.atan2(dy, dx)); x.beginPath(); x.moveTo(-8, -10); x.lineTo(8, 0); x.lineTo(-8, 10); x.stroke(); x.restore();
+      x.textAlign = px > W - 90 ? 'right' : 'left'; x.fillText(g.impactT.toFixed(1) + 's', px + (px > W - 90 ? -17 : 17), py);
+    }
+    x.strokeStyle = x.fillStyle = GREEN; x.lineWidth = 1.6;
+  }
   // incoming missiles: an arrow towards each one, with its distance
   function missileArrows(g, x, W, H) {
     g.missiles.forEach((m) => {
@@ -177,10 +195,10 @@
     x.lineWidth = 1.6; x.strokeStyle = GREEN; x.fillStyle = GREEN; x.font = '13px Consolas, monospace'; x.textBaseline = 'middle';
     // (the dark halo that keeps the symbology readable over bright ground is a single CSS drop-shadow on the canvas,
     // set in game.js: one GPU pass a frame instead of a blurred shadow behind each of several hundred strokes)
-    // From outside the aircraft the picture stays clean: the map, the aircraft's controls, and incoming missiles.
-    // Flight lines, speed, height, bomb aim and target markers are read in the cockpit view (V).
+    // From outside the aircraft the picture stays clean: the map, the aircraft's controls, the bomb aim point and incoming missiles.
+    // Flight lines, speed, height and target markers are read in the cockpit view (V).
     if (g.view !== 1) {
-      systems(g, x, W, H, f); x.font = '13px Consolas, monospace'; mapOverlay(g, x, H, f, yaw);
+      systems(g, x, W, H, f); x.font = '13px Consolas, monospace'; mapOverlay(g, x, H, f, yaw); outsideAim(g, x, W, H);
       if (!g.missiles.length) return;
       if (performance.now() % 500 < 300) { x.textAlign = 'center'; x.font = 'bold 22px Consolas, monospace'; x.fillStyle = RED; x.fillText(MISSILE, W / 2, H * 0.26); x.font = '13px Consolas, monospace'; }
       missileArrows(g, x, W, H); return;
@@ -222,8 +240,7 @@
     if (g.impact && g.ammoCount() > 0 && proj(g, g.impact, A)) {
       x.strokeStyle = AMBER; x.fillStyle = AMBER;
       if (fpm) { x.beginPath(); x.moveTo(P[0], P[1] + 8); x.lineTo(A[0], A[1] - 12); x.stroke(); }
-      x.beginPath(); x.arc(A[0], A[1], 12, 0, 6.283); x.stroke(); x.fillRect(A[0] - 1.5, A[1] - 1.5, 3, 3);
-      x.textAlign = 'left'; x.fillText((g.impactT).toFixed(1) + 's', A[0] + 17, A[1]);
+      pipper(x, A[0], A[1], g.impactT);
       x.strokeStyle = GREEN; x.fillStyle = GREEN;
     }
 
