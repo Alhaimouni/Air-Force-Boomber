@@ -18,25 +18,37 @@
   // One baked copy of each type is shared by every place it stands, so a row of aircraft costs little memory and few draw calls.
   const baked = {}, hulls = {};
   G.hullOf = (e) => hulls[e.spec.id];
-  function bake(id, livery) {
-    const k = id + '|' + (id === 'a320' ? livery : 0); if (baked[k]) return baked[k];
-    const m = G.buildAircraft(G.aircraftById(id), { livery, noCockpit: true }), ud = m.userData, parts = []; m.position.set(0, 0, 0); m.quaternion.identity(); (ud.flames || []).forEach((f) => { f.visible = false; });
+  function bake(id, livery, fine) {
+    const k = id + '|' + (id === 'a320' ? livery : 0) + (fine ? '|fine' : ''); if (baked[k]) return baked[k];
+    const m = G.buildAircraft(G.aircraftById(id), { livery, noCockpit: true, detail: !!fine, parked: true }), ud = m.userData, parts = []; m.position.set(0, 0, 0); m.quaternion.identity(); (ud.flames || []).concat(ud.driver || []).forEach((f) => { f.visible = false; });
     const core = G.Board.BIG[id] ? ud.core : null; if (core) { G.flattenModel(m, [core]); G.flattenModel(core, []); } else G.flattenModel(m, []); m.updateMatrixWorld(true); // the fuselage of a big one is kept apart: it gives way to the cabin when you are on board
     const walk = (o) => { if (!o.visible) return; if (o.isMesh || o.isPoints || o.isLine) parts.push(o); o.children.forEach(walk); }; walk(m);
     parts.core = new Set(); if (core) core.traverse((o) => parts.core.add(o)); hulls[id] = ud.hull; return (baked[k] = parts);
   }
   G.parkAircraft = function (world, id, x, y, z, yaw, livery, carrier) {
-    const spec = G.aircraftById(id), g = new T.Group();
-    const L = bake(id, livery); g.userData.coreParts = []; L.forEach((o) => {
-      let c; if (o.isInstancedMesh) { c = new T.InstancedMesh(o.geometry, o.material, o.count); c.instanceMatrix = o.instanceMatrix; c.instanceColor = o.instanceColor; } else c = new o.constructor(o.geometry, o.material);
-      c.castShadow = o.castShadow; c.receiveShadow = o.receiveShadow; c.layers.mask = o.layers.mask; c.renderOrder = o.renderOrder; c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); g.add(c); if (L.core.has(o)) g.userData.coreParts.push(c);
-    });
+    const spec = G.aircraftById(id), g = new T.Group(), rough = pieces(bake(id, livery)); g.add(rough); g.userData.coreParts = rough.userData.core;
     g.position.set(x, y + spec.gearH, z); g.rotation.y = yaw; world.scene.add(g);
-    const e = { spec, model: g, x, z, y, yaw, livery, carrier: !!carrier, out: false }; (world.parked || (world.parked = [])).push(e); return e;
+    const e = { spec, model: g, x, z, y, yaw, livery, carrier: !!carrier, out: false, rough, fine: null }; (world.parked || (world.parked = [])).push(e); return e;
   };
+  function pieces(L) {
+    const g = new T.Group(), core = g.userData.core = []; L.forEach((o) => {
+      let c; if (o.isInstancedMesh) { c = new T.InstancedMesh(o.geometry, o.material, o.count); c.instanceMatrix = o.instanceMatrix; c.instanceColor = o.instanceColor; } else c = new o.constructor(o.geometry, o.material);
+      c.castShadow = o.castShadow; c.receiveShadow = o.receiveShadow; c.layers.mask = o.layers.mask; c.renderOrder = o.renderOrder; c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); g.add(c); if (L.core.has(o)) core.push(c);
+    });
+    return g;
+  }
+  // Someone on foot sees a parked aircraft from arm's length: the ones close by change to the complete exterior (real wheels, bays, nozzles,
+  // markings). It is built the first time it is needed, one type at a time, the nearest first.
+  let rest = 0;
+  function closeUp(L, cam) {
+    if (G.Board.on || !g) return; const walk = g.state === 'walk'; let best = null, bd = 1e9;
+    for (let i = 0; i < L.length; i++) { const e = L[i]; if (e.out) continue; const d = Math.hypot(cam.x - e.x, cam.y - e.y, cam.z - e.z) - e.spec.span * 0.5, on = walk && d < (e.fine && e.fine.visible ? 70 : 55);
+      if (e.fine) { if (e.fine.visible !== on) { e.fine.visible = on; e.rough.visible = !on; e.model.userData.coreParts = (on ? e.fine : e.rough).userData.core; } } else if (on && d < bd) { bd = d; best = e; } }
+    if (!best || performance.now() < rest) return; best.fine = pieces(bake(best.spec.id, best.livery, true)); best.fine.visible = false; best.model.add(best.fine); rest = performance.now() + 700;
+  }
   G.cullParked = function (world, cam, lod) {
     G.Car.cull(cam, lod);
-    const L = world.parked; if (!L) return;
+    const L = world.parked; if (!L) return; closeUp(L, cam);
     for (let i = 0; i < L.length; i++) { const e = L[i], dx = cam.x - e.x, dy = cam.y - e.y, dz = cam.z - e.z, lim = Math.max(e.spec.span, 14) * 420 * lod; e.model.visible = !e.out && dx * dx + dy * dy + dz * dz < lim * lim; }
   };
 

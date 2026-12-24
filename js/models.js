@@ -24,7 +24,7 @@
   ];
   G.PATTERNS = [['solid', 'Solid colour'], ['blotch', 'Blotches'], ['splinter', 'Splinter'], ['digital', 'Digital'], ['stripes', 'Tiger stripes']];
   G.FINISHES = [['std', 'Standard', null], ['matte', 'Matte', [0.1, 0.9]], ['satin', 'Satin', [0.45, 0.45]], ['gloss', 'Gloss', [0.6, 0.18]], ['metal', 'Polished metal', [1.0, 0.22]]];
-  G.GLASSES = [['def', 'Standard for this aircraft'], ['smoke', 'Smoke', 0x1a2a33, 0.5, 0.9], ['gold', 'Gold', 0x7a5c1e, 0.55, 1.0], ['clear', 'Clear', 0xcfe4f0, 0.14, 0.2], ['blue', 'Blue', 0x1c3d6b, 0.5, 0.9], ['amber', 'Amber', 0x8a4a18, 0.5, 0.9], ['mirror', 'Mirror', 0xd5dde4, 0.9, 1.0]];
+  G.GLASSES = [['def', 'Standard for this aircraft'], ['smoke', 'Smoke', 0x1a2a33, 0.34, 0.75], ['gold', 'Gold', 0x7a5c1e, 0.42, 1.0], ['clear', 'Clear', 0xcfe4f0, 0.14, 0.2], ['blue', 'Blue', 0x1c3d6b, 0.5, 0.9], ['amber', 'Amber', 0x8a4a18, 0.5, 0.9], ['mirror', 'Mirror', 0xd5dde4, 0.9, 1.0]];
   G.LIVERIES = ['Blue', 'Red', 'Orange', 'Green', 'Purple'];
   const glassCache = {};
   function glassMat(id) {
@@ -46,40 +46,10 @@
     if (!cols && !fin) return null;
     return { pat, hex: cols, cols: cols && cols.map((q) => new T.Color(q)), fin, key: pat + (cols || []).join('') };
   }
-  // aircraft skin, 1024 px a tile: panels of slightly different tone, butt joints, fasteners, access hatches and streaks of dirt along the airflow
-  let skinC = null;
-  function skinTile() {
-    if (skinC) return skinC;
-    const S = 1024, mk = (f) => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.fillStyle = f; x.fillRect(0, 0, S, S); return x; }, C = mk('#f4f4f4'), H = mk('#a0a0a0'), R = mk('#8c8c8c'), r = G.rng(21), rows = [0, 150, 330, 470, 640, 800, 930], P = [];
-    rows.forEach((y, i) => { const y1 = i < rows.length - 1 ? rows[i + 1] : S; let x = r() * 90; const x0 = x; while (x < x0 + S - 60) { let w = 110 + r() * 190; if (x + w > x0 + S - 90) w = x0 + S - x; P.push([x, y, w, y1 - y]); x += w; } });
-    const wrap = (X, fn) => [0, -S].forEach((d) => { X.save(); X.translate(d, 0); fn(X); X.restore(); });
-    P.forEach((p) => { const v = 243 + r() * 12 | 0, q = 128 + r() * 26 | 0; wrap(C, (x) => { x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(p[0], p[1], p[2], p[3]); }); wrap(R, (x) => { x.fillStyle = `rgb(${q},${q},${q})`; x.fillRect(p[0], p[1], p[2], p[3]); }); });
-    // stains run with the airflow, which is down the tile
-    for (let i = 0; i < 90; i++) { const x0 = r() * S, y0 = r() * S, l = 60 + r() * 260, w = 2 + r() * 9; [0, -S].forEach((d) => { const g = C.createLinearGradient(0, y0 + d, 0, y0 + d + l); g.addColorStop(0, `rgba(40,34,28,${0.05 + r() * 0.09})`); g.addColorStop(1, 'rgba(40,34,28,0)'); C.fillStyle = g; C.fillRect(x0, y0 + d, w, l); }); }
-    P.forEach((p) => {
-      wrap(C, (x) => { x.strokeStyle = 'rgba(20,22,25,0.34)'; x.lineWidth = 1.5; x.strokeRect(p[0], p[1], p[2], p[3]); x.fillStyle = 'rgba(20,22,25,0.24)'; for (let i = 7; i < p[2]; i += 11) { x.fillRect(p[0] + i, p[1] + 5, 1.7, 1.7); x.fillRect(p[0] + i, p[1] + p[3] - 7, 1.7, 1.7); } for (let i = 7; i < p[3]; i += 11) { x.fillRect(p[0] + 5, p[1] + i, 1.7, 1.7); x.fillRect(p[0] + p[2] - 7, p[1] + i, 1.7, 1.7); } });
-      wrap(H, (x) => { x.strokeStyle = '#303030'; x.lineWidth = 2.6; x.strokeRect(p[0], p[1], p[2], p[3]); }); wrap(R, (x) => { x.strokeStyle = '#d8d8d8'; x.lineWidth = 3; x.strokeRect(p[0], p[1], p[2], p[3]); });
-      if (r.chance(0.4)) { const w = 26 + r() * 40, h = 20 + r() * 30, hx = p[0] + 18 + r() * Math.max(1, p[2] - w - 36), hy = p[1] + 18 + r() * Math.max(1, p[3] - h - 36); wrap(C, (x) => { x.strokeStyle = 'rgba(20,22,25,0.42)'; x.lineWidth = 1.4; x.beginPath(); x.roundRect(hx, hy, w, h, 6); x.stroke(); x.fillStyle = 'rgba(20,22,25,0.35)'; [[4, 4], [w - 6, 4], [4, h - 6], [w - 6, h - 6]].forEach((q) => x.fillRect(hx + q[0], hy + q[1], 2, 2)); }); wrap(H, (x) => { x.strokeStyle = '#484848'; x.lineWidth = 2; x.beginPath(); x.roundRect(hx, hy, w, h, 6); x.stroke(); }); }
-    });
-    return (skinC = { c: C.canvas, h: H.canvas, r: R.canvas });
-  }
   const skinTex = {};
-  function skinMap(which, rep) {
-    const key = which + rep; if (skinTex[key]) return skinTex[key];
-    const t = new T.CanvasTexture(skinTile()[which]); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); if (which === 'c') t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return (skinTex[key] = t);
-  }
-  // broad weathering that never repeats with the tile: faded patches and grime streaks in real metres along the skin
-  function weather(mat) {
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSk;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvSk = uv;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec2 vSk; float wH(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); } float wN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wH(i), wH(i + vec2(1.0, 0.0)), f.x), mix(wH(i + vec2(0.0, 1.0)), wH(i + vec2(1.0, 1.0)), f.x), f.y); }
-        float wA; float wB;`).replace('#include <map_fragment>', `#include <map_fragment>
-        wA = wN(vSk * 0.43) * 0.6 + wN(vSk * 1.7 + 9.0) * 0.4; wB = wN(vec2(vSk.x * 7.0, vSk.y * 0.8)) * wN(vec2(vSk.x * 19.0 + 3.0, vSk.y * 1.6));
-        diffuseColor.rgb *= 0.9 + wA * 0.2; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.69, 0.65), smoothstep(0.35, 0.8, wB) * 0.55);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (wA - 0.5) * 0.16, 0.05, 1.0);');
-    };
-    mat.customProgramCacheKey = () => 'skin1'; return mat;
+  function skinMap(which, rep, kind) { // panel lines, bumps and polish: see skin.js
+    const key = which + rep + kind; if (skinTex[key]) return skinTex[key];
+    const t = new T.CanvasTexture(K.tile(kind)[which]); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); if (which === 'c') t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return (skinTex[key] = t);
   }
   // tileable camouflage; asp > 1 squeezes the pattern along v so it stays round on a long fuselage
   function camo(x, paint, W, H, sc, asp) {
@@ -127,10 +97,10 @@
     x.restore();
   }
   const texCache = new Map();
-  function paintTex(paint, rep) {
-    const key = paint.key + rep; let t = texCache.get(key); if (t) return t;
+  function paintTex(paint, rep, kind) {
+    const key = paint.key + rep + kind; let t = texCache.get(key); if (t) return t;
     const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'), k = 2; // two skin tiles a side
-    camo(x, paint, 2048, 2048, 300, 1); x.globalCompositeOperation = 'multiply'; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) x.drawImage(skinTile().c, i * 1024, j * 1024); x.globalCompositeOperation = 'source-over';
+    camo(x, paint, 2048, 2048, 300, 1); x.globalCompositeOperation = 'multiply'; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) x.drawImage(K.tile(kind).c, i * 1024, j * 1024); x.globalCompositeOperation = 'source-over';
     t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(rep / k, rep / k); texCache.set(key, t);
     if (texCache.size > 6) { const k0 = texCache.keys().next().value; texCache.get(k0).dispose(); texCache.delete(k0); }
     return t;
@@ -141,25 +111,28 @@
     red: new T.MeshBasicMaterial({ color: 0xff2a1a, fog: true, toneMapped: false }), green: new T.MeshBasicMaterial({ color: 0x22ff55, fog: true, toneMapped: false }),
     white: new T.MeshBasicMaterial({ color: 0xffffff, fog: true, toneMapped: false }), beacon: new T.MeshBasicMaterial({ color: 0xff3020, fog: true, toneMapped: false })
   };
+  const STEALTH = ['f22', 'f35', 'su57', 'j20', 'b2'];
   function decorate(m, spec, opt, info) {
     const detail = !opt || opt.detail || !opt.noCockpit, lights = detail || (opt && opt.lights), big = spec.span > 22;
-    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), rep = big ? 1 / 9 : 1 / 5, smoothOnes = spec.id === 'a320' || spec.id === 'an225' || spec.id === 'beluga';
+    const ud = m.userData, paint = resolvePaint(spec, opt && opt.paint), local = new Map(), rep = big ? 1 / 9 : 1 / 5, smoothOnes = spec.id === 'a320' || spec.id === 'an225' || spec.id === 'beluga', stealth = STEALTH.indexOf(spec.id) >= 0;
+    const kind = smoothOnes ? 'liner' : stealth ? 'stealth' : 'std', sch = !(paint && paint.cols) && K.SCHEMES[spec.id], jets = [], dirt = smoothOnes ? 0.45 : stealth ? 0.6 : 1; (ud.engines || []).forEach((e) => { if (e[0] >= 0 && !spec.rocket) jets.push([e[0], e[1], e[2], ud.soot || 0.55]); });
     const lum = (c) => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
     const c0 = ud.core && ud.core.children[0], prim = c0 && c0.material && c0.material.color ? c0.material.color : new T.Color(0x808080), Lp = Math.max(0.01, lum(prim));
-    ud.baseColor = paint && paint.cols ? paint.cols[0].clone() : prim.clone();
+    ud.baseColor = paint && paint.cols ? paint.cols[0].clone() : sch ? new T.Color(sch.under) : prim.clone(); // the colour of the gear doors
     m.traverse((o) => {
-      if (!o.isMesh) return; const bm = o.material;
-      if (!bm.isMeshStandardMaterial || bm.map || bm.transparent || bm.userData.noPaint) return;
+      if (!o.isMesh) return; const bm = o.material; if (!bm.isMeshStandardMaterial || bm.transparent || bm === ud.brakeMat || bm === ud.abMat) return;
       const metric = o.geometry.userData.k === 'm', key = bm.uuid + metric; let mat = local.get(key);
       if (!mat) {
-        mat = bm.clone(); mat.userData = { noPaint: true };
-        if (paint && paint.fin) { mat.metalness = paint.fin[0]; mat.roughness = paint.fin[1]; }
-        if (metric && !spec.rocket) { mat.map = skinMap('c', rep); mat.bumpMap = skinMap('h', rep); mat.bumpScale = smoothOnes ? 0.003 : 0.008; if (detail) { mat.roughnessMap = skinMap('r', rep); mat.roughness = Math.min(1, mat.roughness * 1.8); } weather(mat); }
-        if (paint && paint.cols) {
-          const r = clamp(lum(bm.color) / Lp, 0.5, 1.3);
-          if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r);
-          else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, rep); }
-        }
+        mat = bm.clone(); const skin = !bm.map && !bm.userData.noPaint; mat.userData = { noPaint: true };
+        if (skin && !spec.rocket) {
+          if (paint && paint.fin) { mat.metalness = paint.fin[0]; mat.roughness = paint.fin[1]; }
+          if (metric) { mat.map = skinMap('c', rep, kind); mat.bumpMap = skinMap('h', rep, kind); mat.bumpScale = smoothOnes ? 0.003 : stealth ? 0.004 : 0.007; if (detail) { mat.roughnessMap = skinMap('r', rep, kind); mat.roughness = Math.min(1, mat.roughness * 1.8); } }
+          const r = clamp(lum(bm.color) / Lp, 0.5, 1.3), own = sch && !bm.userData.own;
+          if (own) mat.color.setScalar(r > 0.99 ? 1 : 0.5 + r * 0.5);
+          if (paint && paint.cols) { if (paint.pat === 'solid' || !metric) mat.color.copy(paint.cols[0]).multiplyScalar(r); else { mat.color.setScalar(Math.min(1, r)); mat.map = paintTex(paint, rep, kind); } }
+          K.coat(mat, { kind: 'paint', metric, sch: own ? sch : null, dirt, ex: jets });
+        } else if (spec.rocket) { if (skin && paint && paint.fin) { mat.metalness = paint.fin[0]; mat.roughness = paint.fin[1]; } K.coat(mat, { kind: 'trim' }); }
+        else K.coat(mat, bm === M.nozzle ? { kind: 'heat', ex: jets, flat: spec.id === 'f22' || spec.id === 'b2' } : { kind: 'trim' });
         local.set(key, mat);
       }
       o.material = mat;
@@ -171,7 +144,8 @@
     { let hit = null; for (let y = -1.2; y < 4; y += 0.08) { const z = K.behind(ud.core || m, 0, y); if (z != null && z > 0 && (!hit || z > hit[1] + 0.01)) hit = [y, z, y]; else if (hit && z != null && z > hit[1] - 0.01) hit[2] = y; } if (hit) m.add(at(new T.Mesh(lg, G.navMats.white), 0, (hit[0] + hit[2]) / 2, hit[1] - 0.01)); }
     { const y = K.under(m, 0, 0); if (y != null) m.add(at(new T.Mesh(lg, G.navMats.beacon), 0, y, 0)); const zt = big ? -spec.length * 0.05 : 1.2, yt = K.over(m, 0, zt, cv); if (yt != null) m.add(at(new T.Mesh(lg, G.navMats.beacon), 0, yt, zt)); }
       return; }
-    const blade = (z, h, c, up) => { const y = up ? K.over(m, 0, z, cv) : K.under(m, 0, z); if (y == null) return; const f = K.fin([[0, -0.06], [c * 0.55, h], [c, h], [c * 1.05, -0.06]], c * 0.12, M.seal); f.position.set(0, y, z); if (!up) f.scale.y = -1; m.add(f); };
+    const aerial = K.paint(0x3f454b, 0.6); aerial.color.lerp(ud.baseColor, spec.civil ? 0.85 : 0.5); K.coat(aerial, { kind: 'trim' }); aerial.userData.noPaint = true;
+    const blade = (z, h, c, up) => { if (stealth || spec.id === 'sr71') return; const y = up ? K.over(m, 0, z, cv) : K.under(m, 0, z); if (y == null) return; const f = K.fin([[0, -0.06], [c * 0.62, h], [c * 0.95, h], [c * 0.92, -0.06]], c * 0.09, aerial); f.position.set(0, y, z); if (!up) f.scale.y = -1; m.add(f); };
     if (!big) { // fighters: pilot and seat, blade antennas, bombs on wing pylons
       const e = spec.cam.cockpit, core = ud.core || m, hp = (o, x, y, z) => { o.userData.fpHide = true; o.position.set(e[0] + (x || 0), e[1] + (y || 0), e[2] + (z || 0)); (body ? body : core).add(o); return o; }, wrap = (o) => { const g = new T.Group(); g.add(o); return g; };
       let body = ud.driver = new T.Group(); body.userData.fpHide = true; core.add(body); // the one in the seat, kept apart so that the seat can be empty
@@ -180,13 +154,14 @@
       hp(blob(0.05, 0.06, 0.07, M.dark), 0, -0.115, 0.0); hp(wrap(limb(new V3(0, 0, 0), new V3(0.08, -0.26, 0.06), 0.018, M.dark)), 0.01, -0.14, -0.03); hp(blob(0.2, 0.26, 0.15, suit), 0, -0.42, 0.16); hp(blob(0.24, 0.09, 0.11, suit), 0, -0.27, 0.17); [-1, 1].forEach((sd) => { hp(wrap(limb(new V3(sd * 0.2, -0.27, 0.15), new V3(sd * 0.27, -0.5, -0.02), 0.055, suit))); hp(wrap(limb(new V3(sd * 0.27, -0.5, -0.02), new V3(sd * 0.2, -0.52, -0.28), 0.045, suit))); });
       body = null; hp(box(0.4, 0.72, 0.1, M.seal), 0, -0.26, 0.37); hp(box(0.28, 0.24, 0.13, M.dark), 0, 0.05, 0.36); hp(box(0.03, 0.8, 0.05, M.strut), -0.17, -0.22, 0.44); hp(box(0.03, 0.8, 0.05, M.strut), 0.17, -0.22, 0.44); hp(blob(0.36, 0.16, 0.42, M.cabin), 0, -0.4, -0.8);
       if (spec.id !== 'f35') { hp(box(0.14, 0.09, 0.1, M.dark), 0, -0.24, -0.66); const cg = new T.Mesh(new T.PlaneGeometry(0.17, 0.19), K.glass); hp(cg, 0, -0.12, -0.68).rotation.x = -0.4; }
-      blade(big ? 0 : 0.4, 0.26, 0.36, true); blade(-spec.length * 0.06, 0.2, 0.3, false);
+      blade(0.4, 0.21, 0.26, true); blade(-spec.length * 0.06, 0.16, 0.22, false);
+      { const hl = core.children.find((o) => o.userData.loft), z = e[2] - (spec.id === 'a10' ? 0.1 : 0.75); if (hl) { const q = K.loft.sec(hl.userData.loft.rows, z), dg = 0.2 / Math.max(0.3, q[2] - q[4]) * 57; K.markBody(core, hl, z, dg * 0.9, 0.2, dg, K.decal('eject')); K.markBody(core, hl, z + 0.62, dg * 0.7, 0.5, dg * 0.5, K.decal('text', 'RESCUE ►', '#c9a227')); } } // ejection seat and rescue markings by the cockpit
       const first = spec.weapons[0], py = info && info.pylons;
       if (first && py) {
-        const w = G.WEAPONS[first.type]; ud.stores = []; const list = [];
+        const w = G.WEAPONS[first.type]; ud.stores = []; const list = [], HT = K.heights(m);
         py.forEach((q) => { // the wing over this station: longest unbroken stretch of skin, coarse steps first, then the ends refined
-          const on = (z) => K.under(m, q[0], z) != null; let lo = 0, hi = 0, st = null; for (let z = -6; z < 8; z += 0.4) { if (!on(z)) { st = null; continue; } if (st == null) st = z; if (z - st > hi - lo) { lo = st; hi = z; } } if (hi === lo) return;
-          for (let d = 0.2; d > 0.04; d /= 2) { if (on(lo - d)) lo -= d; if (on(hi + d)) hi += d; } const z = lo + (hi - lo) * 0.46, y = K.under(m, q[0], z); [1, -1].forEach((sd) => list.push([sd * q[0], y, z, Math.min(1.7, (hi - lo) * 0.62)])); });
+          const on = (z) => HT.under(q[0], z) != null; let lo = 0, hi = 0, st = null; for (let z = -6; z < 8; z += 0.4) { if (!on(z)) { st = null; continue; } if (st == null) st = z; if (z - st > hi - lo) { lo = st; hi = z; } } if (hi === lo) return;
+          for (let d = 0.2; d > 0.04; d /= 2) { if (on(lo - d)) lo -= d; if (on(hi + d)) hi += d; } const z = lo + (hi - lo) * 0.46, y = HT.under(q[0], z); [1, -1].forEach((sd) => list.push([sd * q[0], y, z, Math.min(1.7, (hi - lo) * 0.62)])); });
         const grey = K.paint(0x767d84); grey.userData.noPaint = true;
         list.forEach((q) => { const c = q[3], pf = K.fin([[-c * 0.5, 0.09], [-c * 0.34, -0.26], [c * 0.42, -0.26], [c * 0.5, 0.09]], 0.11, grey); pf.position.set(q[0], q[1], q[2]); m.add(pf); const b = G.buildBomb(w); b.position.set(q[0], q[1] - 0.25 - w.r, q[2]); m.add(b); ud.stores.push(b); });
       }
@@ -300,14 +275,16 @@
     K.full = !opt.noCockpit || !!opt.detail;
     K.glass = glassMat(pt.glass && pt.glass !== 'def' && G.GLASSES.some((q) => q[0] === pt.glass) ? pt.glass : defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
-    K.id = spec.id; const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
+    K.id = spec.id; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
     { const h = ud.core && ud.core.children.find((o) => o.userData.loft); if (h) ud.hull = h.userData.loft.rows; }
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
     if (ud.tipAft) ud.tips = [1, -1].map((sd) => [ud.tipAft.x * sd, ud.tipAft.y, ud.tipAft.z]); else ud.tips = [];
-    if (!ud.gear) decorate(m, spec, opt, info); else { decorate(m, spec, opt, info); m.add(ud.gear); const paintDoor = new Map(); ud.gear.traverse((o) => { if (o.isMesh && !o.material.userData.noPaint) { if (!paintDoor.has(o.material)) { const q = o.material.clone(); q.userData = { noPaint: true }; if (!spec.civil) q.color.copy(ud.baseColor); paintDoor.set(o.material, q); } o.material = paintDoor.get(o.material); } }); }
-    m.traverse((o) => { if (o.isMesh) o.castShadow = o.material.blending !== T.AdditiveBlending && !o.userData.noCast && nav.indexOf(o.material) < 0; });
-    if (!opt.noCockpit && !spec.rocket) K.addCockpit(m, spec);
-    if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); G.Lights.mount(m, spec); bake(m); }
+    decorate(m, spec, opt, info);
+    if (ud.gear) { m.add(ud.gear); const own = new Map(); ud.gear.traverse((o) => { if (!o.isMesh || !o.material.isMeshStandardMaterial || o.material === ud.brakeMat) return; let q = own.get(o.material); if (!q) { const door = !o.material.userData.noPaint; q = o.material.clone(); q.userData = { noPaint: true }; if (door && !spec.civil) q.color.copy(ud.baseColor); K.coat(q, { kind: 'trim' }); own.set(o.material, q); } o.material = q; }); }
+    K.dress(m, m, spec.id + (K.full ? '|1' : '|0'));
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = o.material.blending !== T.AdditiveBlending && !o.userData.noCast && nav.indexOf(o.material) < 0; o.receiveShadow = !!o.material.isMeshStandardMaterial && (!o.material.transparent || !!o.material.userData.decal); } });
+    if (!opt.noCockpit && !spec.rocket) { K.addCockpit(m, spec); K.dress(m, ud.fp); }
+    if (K.full) { if (info.swing) swingWings(m, info.swing); G.poseAircraft(m, REST, 0); if (!opt.parked) G.Lights.mount(m, spec); bake(m); }
     return m;
   };
 

@@ -82,7 +82,7 @@
   const hemi = new T.HemisphereLight(0xcfe2ff, 0x5a5644, 0.62), hemiS = hemi.color.clone(), hemiG = hemi.groundColor.clone(); scene.add(hemi);
   const beam = G.Sky.makeBeam(); scene.add(beam);
   const sun = new T.DirectionalLight(0xfff1dc, 3.2), sunBase = sun.color.clone(); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 1200; sun.shadow.bias = -0.0006;
+  sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 1200; sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.09; // tight, so that wings and tails throw their shadow on the fuselage
   scene.add(sun, sun.target);
 
   // hangar scene
