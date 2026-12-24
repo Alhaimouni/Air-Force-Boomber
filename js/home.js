@@ -62,6 +62,7 @@
     }`;
   // the same light for something that is sometimes indoors and sometimes in the garden (the people, what they carry)
   G.homeLit = function (mat) {
+    if (mat.userData.homeLit) return mat; mat.userData.homeLit = true; mat.needsUpdate = true; // materials that people share must not be done twice
     const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
     mat.onBeforeCompile = function (sh, r) {
       if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, U); sh.uniforms.uToHouse = Home.toHouse;
