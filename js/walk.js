@@ -46,7 +46,7 @@
   const each = (fn) => { (g.world.parked || []).forEach((e) => { if (!e.out) fn(e); }); left.forEach(fn); };
 
   function floorAt(x, z, y) {
-    if (house) { _l.set(x, y, z); house.local(_l, _l); if (_l.x * _l.x + _l.z * _l.z < 900) return house.y0 + house.floor(_l); }
+    if (house) { _l.set(x, y, z); house.local(_l, _l); if (_l.x * _l.x + _l.z * _l.z < 2025) return house.y0 + house.floor(_l); }
     return g.world.groundHeight(x, z) + (g.world.kerbAt(x, z) || 0.07);
   }
   // try to stand at x, z; walls, aircraft and buildings push back, water and cliffs do not let through
@@ -57,7 +57,7 @@
       if (ex < ez) _a.x = b.x + (dx < 0 ? -1 : 1) * (b.hw + R); else _a.z = b.z + (dz < 0 ? -1 : 1) * (b.hd + R);
     });
     each((e) => { if (Math.abs(_a.x - e.x) > 60 || Math.abs(_a.z - e.z) > 60 || Math.abs(pos.y - e.y) > 4) return; const r = fuse(e.spec) + R, d = toBody(_a, e.x, e.z, e.yaw, e.spec); if (d < r && d > 1e-4) { _a.x = _b.x + (_a.x - _b.x) / d * r; _a.z = _b.z + (_a.z - _b.z) / d * r; } });
-    if (house && Math.hypot(_a.x - G.DEVHOUSE.x, _a.z - G.DEVHOUSE.z) < 45) { const y = _a.y; house.local(_a, _l); house.push(_l, R); _a.copy(_l).applyMatrix4(house.root.matrixWorld); _a.y = y; }
+    if (house && Math.hypot(_a.x - G.DEVHOUSE.x, _a.z - G.DEVHOUSE.z) < 60) { const y = _a.y; house.local(_a, _l); house.push(_l, R); _a.copy(_l).applyMatrix4(house.root.matrixWorld); _a.y = y; }
     const f = floorAt(_a.x, _a.z, pos.y);
     if (f - pos.y > STEP || (ground && pos.y - f > 2.5) || w.surfaceAt(_a.x, _a.z) === 'water') return false;
     pos.x = _a.x; pos.z = _a.z; return true;
@@ -117,7 +117,7 @@
       man.update(dt, { v: v < 0.1 ? 0 : v, turn: (face - face0) / Math.max(dt, 1e-4), air: !ground, look: Math.abs(rel) < 1.9 ? [rel, g.camPitch * 0.7] : null });
       const st = Math.floor(man.ph * 2); if (st !== step) { step = st; if (ground && v > 0.4) G.audio.step(clamp(0.45 + v * 0.1, 0.5, 1.2)); }
       // the house: its door, and whether this is indoors
-      house.local(pos, _l); const by = Math.hypot(_l.x, _l.z) < 60; if (by) house.swing(dt, _l); else if (house.doorA) house.swing(dt, null); inside = by && house.within(_l);
+      house.local(pos, _l); const by = Math.hypot(_l.x, _l.z) < 80; if (by) house.swing(dt, _l); else if (house.doorA) house.swing(dt, null); inside = by && house.within(_l);
       if (inside && !wasIn) { if (!greeted) { greeted = true; api.msg('Welcome home', 'big'); } } wasIn = inside;
       // the aircraft within reach
       near = null; let bd = 1e9; if (!inside) each((e) => { if (Math.abs(e.x - pos.x) > 70 || Math.abs(e.z - pos.z) > 70 || Math.abs(e.y - pos.y) > 5) return; const d = toBody(pos, e.x, e.z, e.yaw, e.spec) - fuse(e.spec); if (d < 4.4 && d < bd) { bd = d; near = e; } });
@@ -130,7 +130,7 @@
       if (own) { cam.position.set(pos.x, pos.y + EYE, pos.z); camD = 1; cam.near = 0.05; cam.fov = clamp(68 * Math.sqrt(g.zoom), 30, 85); }
       else {
         const D = clamp(4.2 * g.zoom, 1.8, 16), w = g.world; let d = D; _a.set(pos.x, pos.y + 1.55, pos.z);
-        for (let t = 0.5; t <= D; t += 0.35) { _b.copy(_a).addScaledVector(_c, -t); const h = w.collide(_b, 0.3); let hit = h && !h.shield; if (!hit && Math.hypot(_b.x - G.DEVHOUSE.x, _b.z - G.DEVHOUSE.z) < 14) hit = house.blocks(house.local(_b, _l)); if (hit) { d = Math.max(0.5, t - 0.5); break; } }
+        for (let t = 0.5; t <= D; t += 0.35) { _b.copy(_a).addScaledVector(_c, -t); const h = w.collide(_b, 0.3); let hit = h && !h.shield; if (!hit && Math.hypot(_b.x - G.DEVHOUSE.x, _b.z - G.DEVHOUSE.z) < 20) hit = house.blocks(house.local(_b, _l)); if (hit) { d = Math.max(0.5, t - 0.5); break; } }
         camD = d < camD ? d : camD + (d - camD) * (1 - Math.exp(-5 * dt)); cam.position.copy(_a).addScaledVector(_c, -camD);
         const gh = floorAt(cam.position.x, cam.position.z, 1e3) + 0.25; if (cam.position.y < gh) cam.position.y = gh; cam.near = 0.15; cam.fov = 60;
       }
@@ -143,7 +143,7 @@
     },
     // a map of the surroundings, 350 m to the edge, turned the way you look; and what E would do
     hud(x) {
-      x.clearRect(0, 0, g.W, g.H); if (inside) return; const w = g.world, mr = 92, cx = 112, cy = g.H - 112, M = 350, q = mr / M, D = G.DEVHOUSE;
+      x.clearRect(0, 0, g.W, g.H); if (house.family) house.family.hud(x, g.W, g.H); if (inside) return; const w = g.world, mr = 92, cx = 112, cy = g.H - 112, M = 350, q = mr / M, D = G.DEVHOUSE;
       x.save(); x.beginPath(); x.arc(cx, cy, mr, 0, 6.283); x.clip(); x.fillStyle = '#33452c'; x.fillRect(cx - mr, cy - mr, mr * 2, mr * 2); x.translate(cx, cy); x.rotate(g.camYaw); const X = (v) => (v - pos.x) * q, Z = (v) => (v - pos.z) * q;
       x.fillStyle = '#6d747b'; w.paved.forEach((p) => { if (p[1] > pos.x - M * 1.5 && p[0] < pos.x + M * 1.5 && p[3] > pos.z - M * 1.5 && p[2] < pos.z + M * 1.5) x.fillRect(X(p[0]), Z(p[2]), (p[1] - p[0]) * q, (p[3] - p[2]) * q); });
       x.fillStyle = '#c8b48c'; w.forNear(pos.x, pos.z, M * 1.1, (b) => { if (b.alive && !b.shield) x.fillRect(X(b.x - b.hw), Z(b.z - b.hd), b.hw * 2 * q, b.hd * 2 * q); });
