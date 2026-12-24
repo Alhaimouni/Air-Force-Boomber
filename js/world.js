@@ -696,10 +696,10 @@
       // parked aircraft
       const parked = main ? [['a320', 545, -160], ['a320', 545, 0], ['a320', 545, 160]] : idx === 1 ? [['f16', 330, 60], ['typhoon', 330, 110], ['su27', 330, 170], ['mig29', 330, 230], ['a10', 330, 290], ['rafale', 330, 350], ['b1', 345, 430], ['b52', 400, -40], ['tu160', 250, -360]] : [['a320', 545, 250], ['a320', 430, 120]].slice(0, idx === 2 ? 2 : 1);
       parked.forEach((p, i) => {
-        const spec = G.aircraftById(p[0]);
-        const m = G.buildAircraft(spec, { livery: (i + idx * 2 + 1) % 5, noCockpit: true });
-        m.position.set(ox + p[1], spec.gearH, oz + p[2]); m.rotation.y = -Math.PI / 2; sc.add(m);
+        G.parkAircraft(this, p[0], ox + p[1], 0, oz + p[2], -Math.PI / 2, (i + idx * 2 + 1) % 5);
       });
+      // the flight line beside the take-off end, noses towards the taxiway: any of these can be taken on foot (js/walk.js)
+      const line = G.flightLine(idx); slab(160, 305, line.z0, 1700); line.forEach((p) => G.parkAircraft(this, p.id, ox + p.x, 0, oz + p.z, Math.PI / 2, 0));
     }
 
     _carrier() {
@@ -724,7 +724,7 @@
       this.addBuilding(ib, c.x + 30, Y, c.z + 45, { name: 'carrier island', airport: true, ch: Y + 40, hp: 9 });
       // parked jets along the deck edge
       [['f35', 27, -40, 0.5], ['f16', 28, -15, 0.5], ['f35', 27, 105, 0.4], ['f22', -31, 70, -2.2]].forEach((p) => {
-        const sp = G.aircraftById(p[0]), a = G.buildAircraft(sp, { noCockpit: true }); a.position.set(c.x + p[1], Y + sp.gearH, c.z + p[2]); a.rotation.y = p[3]; this.scene.add(a);
+        G.parkAircraft(this, p[0], c.x + p[1], Y, c.z + p[2], p[3], 0, true);
       });
       this.paved.push([c.x - 40, c.x + 38, c.z - 167, c.z + 167]);
       const radarMat = new T.MeshStandardMaterial({ color: 0x8a9097, metalness: 0.6, roughness: 0.4 });
@@ -780,6 +780,13 @@
       }
       return b;
     }
+
+    // pavements: how high the ground stands above the street at a point, in metres
+    addKerb(x, z, hw, hd, h) {
+      const K = this.kerbs || (this.kerbs = new Map());
+      for (let ix = Math.floor((x - hw) / 250); ix <= Math.floor((x + hw) / 250); ix++) for (let iz = Math.floor((z - hd) / 250); iz <= Math.floor((z + hd) / 250); iz++) { const k = ix + ',' + iz; let a = K.get(k); if (!a) K.set(k, a = []); a.push([x - hw, x + hw, z - hd, z + hd, h]); }
+    }
+    kerbAt(x, z) { const a = this.kerbs && this.kerbs.get(Math.floor(x / 250) + ',' + Math.floor(z / 250)); if (a) for (let i = 0; i < a.length; i++) if (x > a[i][0] && x < a[i][1] && z > a[i][2] && z < a[i][3]) return a[i][4]; return 0; }
 
     // something solid that no blast, crash or falling tower can hurt; it draws itself
     addShielded(o) {
@@ -975,7 +982,7 @@
       // level of detail: lodK is how many screen pixels a metre covers relative to a 1080p screen at the normal field of view,
       // so every cut-off below sits where the object has shrunk to well under a pixel, whatever the resolution or zoom
       const lod = clamp(this.lodK || 1, 0.75, 4), full = this.cullDist || 46000;
-      TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam);
+      TR.U.uCloudT.value = this.now; if (cam) this.trees.update(cam); if (cam) G.cullParked(this, cam, lod);
       if (cam && this.treeChunks) { const td = full * 0.55 + 9000, y2 = cam.y * cam.y; for (let i = 0; i < this.treeChunks.length; i++) { const t = this.treeChunks[i], dx = cam.x - t.x, dz = cam.z - t.z;
         if (t.far) { const lim = Math.min(t.far * lod, full) + t.pad; t.im.visible = dx * dx + dz * dz + y2 < lim * lim; } else t.im.visible = Math.abs(dx) < td && Math.abs(dz) < td && cam.y < 60000; } }
       if (cam && this.fineBatches) { for (let i = 0; i < this.fineBatches.length; i++) { const t = this.fineBatches[i], dx = cam.x - t.x, dy = cam.y - t.y, dz = cam.z - t.z, lim = t.far * lod + t.r; t.m.visible = dx * dx + dy * dy + dz * dz < lim * lim; } }

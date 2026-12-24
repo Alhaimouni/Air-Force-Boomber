@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Air Boomber — Flight Simulator</title>
-<link rel="stylesheet" href="css/style.css?v=50">
-<link rel="stylesheet" href="css/story.css?v=50">
+<title>Air Boomber by Haimouni — Flight Simulator</title>
+<link rel="stylesheet" href="css/style.css?v=51">
+<link rel="stylesheet" href="css/story.css?v=51">
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
 <div id="flash"></div>
 <div id="vig"></div>
+<div id="fade"></div>
 
-<div id="loading"><h1>AIR BOOMBER</h1><p>Building the world…</p></div>
+<div id="loading"><h1>AIR BOOMBER</h1><div class="by">BY HAIMOUNI</div><p>Building the world…</p></div>
 
 <div id="topbar"><span id="money">$0</span><span id="sortie"></span><span id="clock"></span></div>
 <div id="fps" class="hidden">-- FPS</div>
@@ -21,7 +22,7 @@
 <div id="flightUI" class="hidden"><div id="msgs"></div></div>
 
 <div id="hangar" class="hidden">
-  <header><h1>AIR BOOMBER</h1><span>Pick a mode, pick an aircraft, press Start</span></header>
+  <header><h1>AIR BOOMBER</h1><div class="by">BY HAIMOUNI</div><span>Pick a mode, pick an aircraft, press Start</span></header>
   <section class="panel" id="modePanel">
     <div class="step"><b>1</b> Game mode</div>
     <div class="modes" id="modes" role="radiogroup" aria-label="Game mode">
@@ -131,13 +132,15 @@
     <tr><td>V</td><td>Cockpit view (markers and flight data) / outside view (map, aircraft controls, missile warnings)</td></tr>
     <tr><td>J</td><td>Cockpit view: show or hide the map and flight data overlay</td></tr>
     <tr><td>N · M · P · R · H</td><td>Map range (6 / 12 / 30 / 60 km) · mute · pause · restart · this help</td></tr>
+    <tr><td>Enter</td><td>Free flight, stopped on the ground: get out and walk</td></tr>
+    <tr><td>On foot</td><td>W A S D walk · Shift run · Space jump · mouse look · V eyes / over the shoulder · E get into an aircraft</td></tr>
     <tr><td>Joystick</td><td>Stick fly · twist rudder · lever throttle · trigger bomb</td></tr>
     <tr><td>Gamepad</td><td>Left stick fly · right stick look · RT / LT throttle · A bomb · the rest is in Joystick setup</td></tr>
   </table>
   <p>Take-off: flaps down, full throttle, pull back gently at rotation speed, then gear up (G) and flaps up (F). Landing: slow below the gear and flap limits, gear down, flaps full, hold B after touchdown.</p>
 </div>
 
-<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><p id="pauseNote" class="hidden"></p><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnQuests2">Quest log</button><button id="btnSettings2">Graphics settings</button><button id="btnPad2">Joystick setup</button><button id="btnHangar">Return to hangar</button></div></div>
+<div id="pause" class="overlay hidden"><div class="box"><h2>Paused</h2><div class="by">AIR BOOMBER BY HAIMOUNI</div><p id="pauseNote" class="hidden"></p><button id="btnResume" class="primary">Resume</button><button id="btnRestart">Restart</button><button id="btnQuests2">Quest log</button><button id="btnSettings2">Graphics settings</button><button id="btnPad2">Joystick setup</button><button id="btnHangar">Return to hangar</button></div></div>
 <div id="summary" class="overlay hidden"><div class="box"><h2 id="sumTitle"></h2><p id="sumText"></p><button id="btnAgain" class="primary">Fly again</button><button id="btnSumHangar">Hangar</button></div></div>
 
 <div id="settings" class="overlay hidden"><div class="box wide">
@@ -173,32 +176,33 @@
   <button id="padClose" class="primary">Done</button>
 </div></div>
 
-<script src="lib/three.min.js?v=50"></script>
-<script src="js/data.js?v=50"></script>
-<script src="js/physics.js?v=50"></script>
-<script src="js/weather.js?v=50"></script>
-<script src="js/sky.js?v=50"></script>
-<script src="js/airframe.js?v=50"></script>
-<script src="js/fleet.js?v=50"></script>
-<script src="js/pilot.js?v=50"></script>
-<script src="js/cockpit.js?v=50"></script>
-<script src="js/lights.js?v=50"></script>
-<script src="js/models.js?v=50"></script>
-<script src="js/render.js?v=50"></script>
-<script src="js/hangar.js?v=50"></script>
-<script src="js/terrain.js?v=50"></script>
-<script src="js/world.js?v=50"></script>
-<script src="js/lands.js?v=50"></script>
-<script src="js/city.js?v=50"></script>
-<script src="js/devhouse.js?v=50"></script>
-<script src="js/shatter.js?v=50"></script>
-<script src="js/effects.js?v=50"></script>
-<script src="js/audio.js?v=50"></script>
-<script src="js/hud.js?v=50"></script>
-<script src="js/joystick.js?v=50"></script>
-<script src="js/cinema.js?v=50"></script>
-<script src="js/storydata.js?v=50"></script>
-<script src="js/story.js?v=50"></script>
-<script src="js/game.js?v=50"></script>
+<script src="lib/three.min.js?v=51"></script>
+<script src="js/data.js?v=51"></script>
+<script src="js/physics.js?v=51"></script>
+<script src="js/weather.js?v=51"></script>
+<script src="js/sky.js?v=51"></script>
+<script src="js/airframe.js?v=51"></script>
+<script src="js/fleet.js?v=51"></script>
+<script src="js/pilot.js?v=51"></script>
+<script src="js/cockpit.js?v=51"></script>
+<script src="js/lights.js?v=51"></script>
+<script src="js/models.js?v=51"></script>
+<script src="js/render.js?v=51"></script>
+<script src="js/hangar.js?v=51"></script>
+<script src="js/terrain.js?v=51"></script>
+<script src="js/world.js?v=51"></script>
+<script src="js/lands.js?v=51"></script>
+<script src="js/city.js?v=51"></script>
+<script src="js/devhouse.js?v=51"></script>
+<script src="js/walk.js?v=51"></script>
+<script src="js/shatter.js?v=51"></script>
+<script src="js/effects.js?v=51"></script>
+<script src="js/audio.js?v=51"></script>
+<script src="js/hud.js?v=51"></script>
+<script src="js/joystick.js?v=51"></script>
+<script src="js/cinema.js?v=51"></script>
+<script src="js/storydata.js?v=51"></script>
+<script src="js/story.js?v=51"></script>
+<script src="js/game.js?v=51"></script>
 </body>
 </html>

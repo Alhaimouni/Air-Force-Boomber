@@ -129,6 +129,7 @@
     cash() { if (!this.ctx) return; const t = this.ctx.currentTime; this._tone(t, 0.12, 1320, 1320, 0.12, 'triangle'); this._tone(t + 0.09, 0.3, 1760, 1760, 0.12, 'triangle'); }
     release() { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.12, 500, 0.5); this._tone(t, 0.1, 140, 60, 0.4); } }
     touchdown(sink) { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.35, 3500, 0.35, this.white, 3); this._burst(t, 0.4, 200, 0.5 + sink * 0.15); } }
+    step(k) { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.07, 420 + Math.random() * 160, 0.1 * k); } }
     clunk() { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.2, 300, 0.5); } }
     lock() { if (this.ctx) { const t = this.ctx.currentTime; this._burst(t, 0.16, 420, 0.6); this._burst(t + 0.07, 0.12, 900, 0.3, this.white, 2); this._tone(t, 0.12, 110, 55, 0.35); } }
     squeal() { if (this.ctx) { const t = this.ctx.currentTime; this._tone(t, 0.5, 2300, 1500, 0.05, 'sawtooth'); this._burst(t, 0.5, 3000, 0.12, this.white, 4); } }

@@ -6,7 +6,7 @@
   const AXES = [['pitch', 'Pitch (pull back = nose up)'], ['roll', 'Roll'], ['yaw', 'Rudder'], ['thr', 'Throttle lever']];
   // id, label, the keyboard key it stands for ('' = analogue, read by the flight loop)
   const ACTIONS = [['bomb', 'Release bomb', 'Space'], ['weapon', 'Switch weapon', 'KeyX'], ['flares', 'Flares', 'KeyC'], ['gear', 'Landing gear', 'KeyG'], ['flaps', 'Flaps', 'KeyF'], ['brake', 'Brakes / air brake', 'KeyB'],
-    ['view', 'Cockpit / external view', 'KeyV'], ['centre', 'Recentre view', 'Home'], ['map', 'Map range', 'KeyN'], ['lights', 'All lights on / off', 'KeyL'], ['pause', 'Pause', 'KeyP'], ['thrUp', 'Throttle up', ''], ['thrDn', 'Throttle down', ''], ['rudL', 'Rudder left', ''], ['rudR', 'Rudder right', '']];
+    ['view', 'Cockpit / external view', 'KeyV'], ['centre', 'Recentre view', 'Home'], ['map', 'Map range', 'KeyN'], ['lights', 'All lights on / off', 'KeyL'], ['pause', 'Pause', 'KeyP'], ['exit', 'Get out / get in', 'Enter'], ['thrUp', 'Throttle up', ''], ['thrDn', 'Throttle down', ''], ['rudL', 'Rudder left', ''], ['rudR', 'Rudder right', '']];
 
   let saved = {};
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') saved = s; } catch (e) { /* no save */ }
@@ -15,7 +15,7 @@
   const isStd = (gp) => gp.mapping === 'standard';
   const cleanName = (id) => id.replace(/\s*\((?:STANDARD GAMEPAD|Vendor:).*$/i, '').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '').trim() || 'Joystick';
   function defaults(gp) {
-    if (isStd(gp)) return { axes: { pitch: { a: 1 }, roll: { a: 0 } }, btn: { bomb: 0, brake: 1, weapon: 2, flares: 3, rudL: 4, rudR: 5, thrDn: 6, thrUp: 7, pause: 9, centre: 11, gear: 12, flaps: 13, view: 14, map: 15 } };
+    if (isStd(gp)) return { axes: { pitch: { a: 1 }, roll: { a: 0 } }, btn: { bomb: 0, brake: 1, weapon: 2, flares: 3, rudL: 4, rudR: 5, thrDn: 6, thrUp: 7, exit: 8, pause: 9, centre: 11, gear: 12, flaps: 13, view: 14, map: 15 } };
     // Browsers either number axes by their fixed HID usage (twist 5, slider 6, long list) or pack them together (twist 2, lever 3).
     // With the fixed numbering some levers sit on axis 2 instead of 6; `alt` is used while the first choice has never reported.
     const wide = gp.axes.length >= 7, yaw = { a: wide ? 5 : 2 }, thr = wide ? { a: 6, alt: 2 } : { a: 3 };
