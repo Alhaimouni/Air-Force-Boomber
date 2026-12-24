@@ -30,6 +30,7 @@
     const e = { spec, model: g, x, z, y, yaw, livery, carrier: !!carrier, out: false }; (world.parked || (world.parked = [])).push(e); return e;
   };
   G.cullParked = function (world, cam, lod) {
+    G.Car.cull(cam, lod);
     const L = world.parked; if (!L) return;
     for (let i = 0; i < L.length; i++) { const e = L[i], dx = cam.x - e.x, dy = cam.y - e.y, dz = cam.z - e.z, lim = Math.max(e.spec.span, 14) * 420 * lod; e.model.visible = !e.out && dx * dx + dy * dy + dz * dz < lim * lim; }
   };
@@ -47,7 +48,7 @@
 
   function floorAt(x, z, y) {
     if (house) { _l.set(x, y, z); house.local(_l, _l); if (_l.x * _l.x + _l.z * _l.z < 2025) return house.y0 + house.floor(_l); }
-    return g.world.groundHeight(x, z) + (g.world.kerbAt(x, z) || 0.07);
+    return G.Car.ground(x, z, y - 0.4); // land, pavements and the raised decks of the highways
   }
   // try to stand at x, z; walls, aircraft and buildings push back, water and cliffs do not let through
   function move(x, z) {
@@ -58,17 +59,20 @@
     });
     each((e) => { if (Math.abs(_a.x - e.x) > 60 || Math.abs(_a.z - e.z) > 60 || Math.abs(pos.y - e.y) > 4) return; const r = fuse(e.spec) + R, d = toBody(_a, e.x, e.z, e.yaw, e.spec); if (d < r && d > 1e-4) { _a.x = _b.x + (_a.x - _b.x) / d * r; _a.z = _b.z + (_a.z - _b.z) / d * r; } });
     if (house && Math.hypot(_a.x - G.DEVHOUSE.x, _a.z - G.DEVHOUSE.z) < 60) { const y = _a.y; house.local(_a, _l); house.push(_l, R); _a.copy(_l).applyMatrix4(house.root.matrixWorld); _a.y = y; }
+    G.Car.push(_a, R, pos.y);
     const f = floorAt(_a.x, _a.z, pos.y);
-    if (f - pos.y > STEP || (ground && pos.y - f > 2.5) || w.surfaceAt(_a.x, _a.z) === 'water') return false;
+    if (f - pos.y > STEP || (ground && pos.y - f > 2.5) || (w.surfaceAt(_a.x, _a.z) === 'water' && f < w.groundHeight(_a.x, _a.z) + 0.3)) return false;
     pos.x = _a.x; pos.z = _a.z; return true;
   }
 
   const W = G.Walk = {
     pos,
-    init(game, a) { g = game; api = a; house = g.world.devhouse; man = G.Person('pilot'); man.root.visible = false; g.scene.add(man.root); },
+    init(game, a) { g = game; api = a; house = g.world.devhouse; man = G.Person('pilot'); man.root.visible = false; g.scene.add(man.root); G.Car.init(game, a); },
     // forget everyone and everything left standing about: a new flight begins, or it is back to the hangar
-    reset() { if (!man) return; man.root.visible = false; left.forEach((e) => { if (e.model !== g.model) g.scene.remove(e.model); }); left = []; (g.world.parked || []).forEach((e) => { e.out = false; }); near = null; inside = false; },
+    reset() { if (!man) return; G.Car.reset(); man.root.visible = false; left.forEach((e) => { if (e.model !== g.model) g.scene.remove(e.model); }); left = []; (g.world.parked || []).forEach((e) => { e.out = false; }); near = null; inside = false; },
     get left() { return left; }, get person() { return man; }, get near() { return near; }, get inside() { return inside; }, get first() { return first; },
+    // stand somewhere, facing `f`, seen or not; v: walking speed, for the legs (used by js/car.js)
+    place(x, z, f, show, v, dt) { pos.x = x; pos.z = z; pos.y = floorAt(x, z, pos.y); face = f; speed = 0; vy = 0; ground = true; near = null; man.update(dt || 0.001, { v: v || 0 }); man.root.position.copy(pos); man.root.rotation.y = f; man.root.visible = show; },
     // why the player cannot get out just now; '' if they can
     why() { const f = g.flight; return g.mode !== 'free' ? 'You can only get out in Free flight' : g.spec.rocket ? 'There is no ladder on the rocket' : !f.onGround ? 'Land first, then you can get out' : f.V > 1.5 ? 'Stop the aircraft first' : ''; },
     leave() {
@@ -78,7 +82,7 @@
       left.push({ own: true, spec: s, model: g.model, flight: f, ammo: g.ammo, weaponIdx: g.weaponIdx, flares: g.flares, cat: g.cat, x: f.pos.x, z: f.pos.z, y: f.pos.y - s.gearH, yaw });
       pos.set(f.pos.x - Math.sin(yaw) * cz - Math.cos(yaw) * side, f.pos.y, f.pos.z - Math.cos(yaw) * cz + Math.sin(yaw) * side); pos.y = floorAt(pos.x, pos.z, 0);
       g.state = 'walk'; g.view = 0; g.camYaw = yaw - 0.5; g.camPitch = -0.12; g.zoom = 1; g.impact = null; face = yaw + PI; vy = 0; ground = true; speed = 0; first = false; wasIn = false; greeted = false; camD = 4; near = null; man.root.visible = true; move(pos.x, pos.z);
-      document.getElementById('help').classList.add('hidden'); G.audio.silence(); G.audio.clunk(); api.fade(); api.msg('On foot. W A S D to walk, Shift to run, E to get into an aircraft');
+      document.getElementById('help').classList.add('hidden'); G.audio.silence(); G.audio.clunk(); api.fade(); api.msg('On foot. W A S D to walk, Shift to run, E to get into an aircraft or the car');
       return true;
     },
     board(e) {
@@ -96,13 +100,15 @@
       api.msg(e.spec.name + (e.own ? ' — welcome back aboard' : e.carrier ? ' — on the catapult. Full throttle to launch' : ' — yours. Taxi to the runway and take off')); return true;
     },
     press(code) {
-      if (code === 'KeyE' || code === 'Enter') { if (near) W.board(near); else if (!inside) api.msg('Walk up to a parked aircraft first'); }
+      if (G.Car.press(code)) return;
+      if (code === 'KeyE' || code === 'Enter') { if (near) W.board(near); else if (!inside) api.msg('Walk up to a parked aircraft or the car first'); }
       else if (code === 'KeyV') { first = !first; } else if (code === 'Space') W.jump();
       else if (code === 'Home') { g.camYaw = face + PI; g.camPitch = -0.12; }
     },
-    jump() { if (ground) { vy = 4.7; ground = false; } },
+    jump() { if (ground && !G.Car.on) { vy = 4.7; ground = false; } },
 
     update(dt, keys, J) {
+      if (G.Car.update(dt, keys, J)) return;
       const k = keys, side = clamp((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + J.roll, -1, 1), fwd = clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - J.pitch, -1, 1), run = k.ShiftLeft || k.ShiftRight || J.thr > 0.4;
       g.camYaw += ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) * 2.1 * dt - J.lookX * 2.4 * dt; g.camPitch = clamp(g.camPitch - J.lookY * 1.6 * dt, -1.35, 1.35);
       const m = Math.min(1, Math.hypot(side, fwd)), top = inside ? (run ? 3.4 : 2.2) : run ? RUN : JOG, a = g.camYaw, sx = -Math.sin(a) * fwd + Math.cos(a) * side, sz = -Math.cos(a) * fwd - Math.sin(a) * side, want = m > 0.05 ? m * top : 0;
@@ -126,6 +132,7 @@
 
     // over the shoulder outside, through the eyes indoors
     camera(cam, dt) {
+      if (G.Car.camera(cam, dt)) return;
       const p = g.camPitch, a = g.camYaw, own = first || inside; _c.set(-Math.sin(a) * Math.cos(p), Math.sin(p), -Math.cos(a) * Math.cos(p)); cam.up.set(0, 1, 0);
       if (own) { cam.position.set(pos.x, pos.y + EYE, pos.z); camD = 1; cam.near = 0.05; cam.fov = clamp(68 * Math.sqrt(g.zoom), 30, 85); }
       else {
@@ -143,14 +150,16 @@
     },
     // a map of the surroundings, 350 m to the edge, turned the way you look; and what E would do
     hud(x) {
-      x.clearRect(0, 0, g.W, g.H); if (house.family) house.family.hud(x, g.W, g.H); if (inside) return; const w = g.world, mr = 92, cx = 112, cy = g.H - 112, M = 350, q = mr / M, D = G.DEVHOUSE;
+      x.clearRect(0, 0, g.W, g.H); if (house.family) house.family.hud(x, g.W, g.H); if (inside) return; const w = g.world, mr = 92, cx = 112, cy = g.H - 112, M = G.Car.on ? 800 : 350, q = mr / M, D = G.DEVHOUSE;
       x.save(); x.beginPath(); x.arc(cx, cy, mr, 0, 6.283); x.clip(); x.fillStyle = '#33452c'; x.fillRect(cx - mr, cy - mr, mr * 2, mr * 2); x.translate(cx, cy); x.rotate(g.camYaw); const X = (v) => (v - pos.x) * q, Z = (v) => (v - pos.z) * q;
       x.fillStyle = '#6d747b'; w.paved.forEach((p) => { if (p[1] > pos.x - M * 1.5 && p[0] < pos.x + M * 1.5 && p[3] > pos.z - M * 1.5 && p[2] < pos.z + M * 1.5) x.fillRect(X(p[0]), Z(p[2]), (p[1] - p[0]) * q, (p[3] - p[2]) * q); });
+      G.Car.map(x, X, Z, q, M);
       x.fillStyle = '#c8b48c'; w.forNear(pos.x, pos.z, M * 1.1, (b) => { if (b.alive && !b.shield) x.fillRect(X(b.x - b.hw), Z(b.z - b.hd), b.hw * 2 * q, b.hd * 2 * q); });
       each((e) => { if (Math.hypot(e.x - pos.x, e.z - pos.z) > M * 1.2) return; const r = clamp(e.spec.length * q * 0.5, 3.5, 12); x.save(); x.translate(X(e.x), Z(e.z)); x.rotate(-e.yaw); x.fillStyle = e.own ? GREEN : '#ffffff'; x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.8, r * 0.6); x.lineTo(0, r * 0.25); x.lineTo(-r * 0.8, r * 0.6); x.fill(); x.restore(); });
+      if (!G.Car.on) { const c = G.Car.pos; x.save(); x.translate(X(c.x), Z(c.z)); x.rotate(-G.Car.yaw); x.fillStyle = '#ffd24a'; x.fillRect(-3, -5, 6, 10); x.restore(); }
       { let hx = X(D.x), hz = Z(D.z); const d = Math.hypot(hx, hz); if (d < 3000 * q) { if (d > mr - 9) { hx *= (mr - 9) / d; hz *= (mr - 9) / d; } x.save(); x.translate(hx, hz); x.rotate(-g.camYaw); x.fillStyle = '#ff5a7a'; x.beginPath(); x.moveTo(0, 7); x.bezierCurveTo(-12, -3, -5, -11, 0, -4); x.bezierCurveTo(5, -11, 12, -3, 0, 7); x.fill(); x.restore(); } }
       x.restore(); x.strokeStyle = GREEN; x.lineWidth = 1.6; x.beginPath(); x.arc(cx, cy, mr, 0, 6.283); x.stroke(); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(cx, cy - 7); x.lineTo(cx - 5, cy + 5); x.lineTo(cx + 5, cy + 5); x.fill();
-      if (near) W.prompt(x, 'E', (near.own ? 'Get back into the ' : 'Fly the ') + near.spec.name);
+      if (!G.Car.hud(x) && near) W.prompt(x, 'E', (near.own ? 'Get back into the ' : 'Fly the ') + near.spec.name);
     }
   };
 })();
