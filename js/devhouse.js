@@ -72,101 +72,6 @@
     return g;
   }
 
-  // ---------- 1998 Renault Laguna (first generation, face-lifted): 4.51 m long, 1.75 m wide, 1.43 m high, nose toward +z
-  function laguna(env) {
-    const L0 = -2.25, L1 = 2.26, AX = [1.37, -1.30], WR = 0.31, AR = 0.365;
-    const curve = (pts) => (z) => { if (z <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (z <= pts[i][0]) { const a = pts[i - 1], b = pts[i], t = (z - a[0]) / (b[0] - a[0]), s = t * t * (3 - 2 * t) * 0.5 + t * 0.5; return a[1] + (b[1] - a[1]) * s; } return pts[pts.length - 1][1]; };
-    const top = curve([[-2.25, 0.86], [-2.2, 0.97], [-2.08, 1.015], [-1.7, 1.0], [-1, 0.95], [0.9, 0.93], [1.35, 0.885], [1.8, 0.8], [2.05, 0.72], [2.18, 0.64], [2.26, 0.54]]); // rear deck, sills of the windows, bonnet
-    const wid = curve([[-2.25, 0.74], [-2.1, 0.81], [-1.6, 0.862], [-0.6, 0.876], [0.8, 0.876], [1.5, 0.862], [1.95, 0.81], [2.26, 0.71]]);
-    const low = curve([[-2.25, 0.33], [-2.0, 0.27], [-1.6, 0.2], [1.8, 0.19], [2.1, 0.2], [2.26, 0.25]]);
-    const bow = (x, z) => { const k = z > 0 ? G.smoothstep(1.5, 2.2, z) * 0.3 : -G.smoothstep(1.6, 2.2, -z) * 0.2; return z - k * Math.pow(Math.abs(x) / 0.8, 2.4); }; // the ends are rounded in plan
-    const zs = []; for (let z = L0; z < L1 - 0.001; z += AX.some((a) => Math.abs(z - a) < 0.42) ? 0.045 : Math.abs(z) > 1.95 ? 0.05 : 0.11) zs.push(z); zs.push(L1);
-    const ring = (z) => {
-      const w = wid(z), t = top(z), b = low(z); let arch = 0; AX.forEach((a) => { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, WR + Math.sqrt(AR * AR - d * d)); });
-      const sh = t - 0.075 - 0.04 * G.smoothstep(0.9, 2, z), y = (v) => Math.max(v, b, arch), out = [[0, y(b)], [w * 0.88, y(b)], [w * 0.955, y(b + 0.07)], [w * 0.985, y(b + (sh - b) * 0.32)], [w, y(b + (sh - b) * 0.55)], [w * 0.99, y(b + (sh - b) * 0.8)], [w * 0.955, y(sh)], [w * 0.9, y(sh + (t - sh) * 0.62)], [w * 0.78, y(t - 0.012)], [w * 0.5, y(t + 0.012)], [w * 0.22, y(t + 0.022)], [0, y(t + 0.025)]];
-      return out;
-    };
-    const grid = (rows, close) => { // rows of points to an indexed surface, both sides of the car
-      const p = [], ix = [], n = rows[0].length;
-      [1, -1].forEach((sd) => { const o = p.length / 3; rows.forEach((r) => r.forEach((q) => p.push(q[0] * sd, q[1], q[2])));
-        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { if (close && !close(i, j)) continue; const a = o + i * n + j, b = a + 1, c = a + n, d = c + 1; if (sd > 0) ix.push(a, c, b, b, c, d); else ix.push(a, b, c, b, d, c); } });
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
-      const N = g.attributes.normal, P = g.attributes.position, half = p.length / 6; // the two halves share their centre line
-      for (let i = 0; i < half; i++) if (Math.abs(P.getX(i)) < 1e-6) { const y = N.getY(i), z = N.getZ(i), l = Math.hypot(y, z) || 1; N.setXYZ(i, 0, y / l, z / l); N.setXYZ(i + half, 0, y / l, z / l); }
-      return g;
-    };
-    const rows = zs.map((z) => ring(z).map((q) => [q[0], q[1], bow(q[0], z)]));
-    // flat-ish caps close the nose and the tail
-    const cap = (z, out) => { const r = ring(z), rr = []; for (let k = 0; k <= 6; k++) rr.push(r.map((q) => { const x = q[0] * (1 - k / 6); return [x, q[1], bow(x, z) + out * Math.sin((q[1] - r[0][1]) / (r[11][1] - r[0][1]) * PI) * 0.03]; })); return rr; };
-    const paint = new Parts(), dark = new Parts(), glass = new Parts(), shiny = new Parts(), ID = new T.Matrix4(), GREY = 0x86888a;
-    const bodyG = grid(rows), noseG = grid(cap(L1, 1)), tailG = grid(cap(L0, -1).reverse());
-    [bodyG, noseG, tailG].forEach((g) => paint.add(g, ID, GREY));
-    // cabin: screen, roof and the long sloping tailgate of the hatchback
-    const roof = curve([[-1.95, 0.99], [-1.55, 1.15], [-1.0, 1.345], [-0.55, 1.405], [-0.1, 1.415], [0.22, 1.375], [0.5, 1.235], [1.04, 0.92]]);
-    const cz = []; for (let z = -1.95; z < 1.041; z += 0.0575) cz.push(z);
-    const cRing = (z) => { const h = roof(z), b = Math.min(0.93, h - 0.01), wb = 0.8 - 0.1 * G.smoothstep(1.1, 1.95, -z) - 0.05 * G.smoothstep(0.6, 1.04, z), wt = wb - (h - b) * 0.42, e = Math.min(0.05, (h - b) * 0.4);
-      return [[wb, b - 0.05], [wb - 0.01, b + 0.02], [wb - (wb - wt) * 0.5, b + (h - e - b) * 0.5], [wt, h - e], [wt - 0.03, h - e * 0.35], [wt - 0.09, h], [wt * 0.45, h + 0.018], [0, h + 0.024]].map((q) => [q[0], q[1], z]); };
-    const cr = cz.map(cRing), isGlass = (i, j) => { const z = cz[i] + 0.03, h = roof(z);
-      if (j === 1 || j === 2) return h - 0.93 > 0.12 && z < 0.72 && z > -1.42 && !(Math.abs(z + 0.17) < 0.04) && !(Math.abs(z + 0.98) < 0.035);
-      return j >= 5 && ((z > 0.24 && z < 1.0) || (z < -0.98 && z > -1.86)); };
-    paint.add(grid(cr, (i, j) => !isGlass(i, j)), ID, GREY); glass.add(grid(cr, isGlass), ID, 0x1c2629);
-    // lamps, trim and shut lines are laid on the bodywork by casting rays at it
-    const target = new T.Group(); [bodyG, noseG, tailG].forEach((g) => target.add(new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide })))); target.updateMatrixWorld(true); const ray = new T.Raycaster();
-    const lay = (parts, hex, o, dir, right, w0, w1, h0, h1, nu, nv, lift) => { // o: origin of the patch plane; w/h may be functions of the other axis
-      const D = new V3(...dir).normalize(), R = new V3(...right).normalize(), p = [], ix = [], F = (f, k) => (typeof f === 'function' ? f(k) : f); let last = null;
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-        const u = i / nu, a = F(w0, u) + (F(w1, u) - F(w0, u)) * u, y = F(h0, u) + (F(h1, u) - F(h0, u)) * (j / nv), q = new V3(...o).addScaledVector(R, a); q.y = y; ray.set(q, D); const h = ray.intersectObject(target, true)[0]; if (h) last = h.point; const e = (h ? h.point : last || q).clone().addScaledVector(D, -(lift || 0.008)); p.push(e.x, e.y, e.z); }
-      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; ix.push(a, b, c, b, d, c); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
-      const N = g.attributes.normal; let s = 0; for (let i = 0; i < N.count; i++) s += N.getX(i) * D.x + N.getY(i) * D.y + N.getZ(i) * D.z; if (s > 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } g.setIndex(ix); g.computeVertexNormals(); }
-      parts.add(g, ID, hex);
-    };
-    const TRIM = 0x24272a, disc = (u) => Math.sqrt(Math.max(0, 1 - (2 * u - 1) * (2 * u - 1)));
-    // front, seen from ahead
-    const f = [0, 0, 4], fd = [0, 0, -1], rx = [1, 0, 0];
-    lay(dark, TRIM, f, fd, rx, -0.69, 0.69, 0.475, 0.535, 24, 1, 0.024);                                                      // bumper strip
-    lay(dark, 0x0e1012, f, fd, rx, -0.36, 0.36, (u) => 0.60 - 0.0 * u, (u) => 0.665 - 0.05 * Math.pow(Math.abs(u - 0.5) < 0.17 ? 1 - Math.abs(u - 0.5) / 0.17 : 0, 0.8), 18, 2, 0.006); // slim grille that dips under the badge
-    lay(dark, 0x101214, f, fd, rx, -0.4, 0.4, 0.27, 0.335, 10, 1, 0.006); lay(paint, GREY, f, fd, rx, -0.4, 0.4, 0.296, 0.306, 10, 1, 0.014);   // lower intake
-    lay(shiny, 0xf2f2ee, f, fd, rx, -0.26, 0.26, 0.375, 0.465, 4, 1, 0.02);                                                 // number plate
-    [-1, 1].forEach((s) => {
-      const a = s > 0 ? 0.35 : -0.775, b = s > 0 ? 0.775 : -0.35, o = (u) => (s > 0 ? u : 1 - u);                            // headlamps: slim inside, deeper where they wrap round the corner
-      lay(dark, 0x3c4144, f, fd, rx, a - 0.012, b + 0.012, (u) => 0.565 + 0.012 * o(u), (u) => 0.672 + 0.075 * o(u), 12, 3, 0.006);
-      lay(shiny, 0xd9e1e6, f, fd, rx, a, b, (u) => 0.575 + 0.012 * o(u), (u) => 0.66 + 0.075 * o(u), 12, 3, 0.013);
-      lay(shiny, 0x8d979d, [s * 0.52, 0, 4], fd, rx, -0.04, 0.04, (u) => 0.628 - 0.036 * disc(u), (u) => 0.628 + 0.036 * disc(u), 10, 2, 0.02);
-      lay(shiny, 0xe8eef0, [s * 0.6, 0, 4], fd, rx, -0.052, 0.052, (u) => 0.335 - 0.05 * disc(u), (u) => 0.335 + 0.05 * disc(u), 10, 2, 0.016);                              // fog lamps
-    });
-    // rear: wide lamps either side of the plate, amber above red
-    const b = [0, 0, -4], bd = [0, 0, 1];
-    lay(dark, TRIM, b, bd, rx, -0.72, 0.72, 0.545, 0.615, 16, 1, 0.012); lay(dark, 0x2a2d30, b, bd, rx, -0.36, 0.36, 0.70, 0.86, 6, 2, 0.006); lay(shiny, 0xf2f2ee, b, bd, rx, -0.26, 0.26, 0.73, 0.83, 4, 1, 0.016);
-    [-1, 1].forEach((s) => { const x0 = s > 0 ? 0.36 : -0.72, x1 = s > 0 ? 0.72 : -0.36; lay(shiny, 0xb01018, b, bd, rx, x0, x1, 0.70, 0.79, 6, 1, 0.01); lay(shiny, 0xe07a18, b, bd, rx, x0, x1, 0.79, 0.86, 6, 1, 0.01); });
-    // sides
-    [-1, 1].forEach((s) => {
-      const o = [s * 3, 0, 0], d = [-s, 0, 0], r = [0, 0, 1];
-      lay(dark, TRIM, o, d, r, -0.86, 0.92, 0.50, 0.56, 14, 1, 0.014); lay(dark, TRIM, o, d, r, 1.76, 2.1, 0.475, 0.535, 5, 1, 0.012); lay(dark, TRIM, o, d, r, -2.13, -1.7, 0.545, 0.61, 5, 1, 0.012);
-      [0.9, -0.17].forEach((z) => lay(dark, 0x3a3d40, o, d, r, z - 0.006, z + 0.006, 0.26, 0.9, 1, 9, 0.003)); lay(dark, 0x3a3d40, o, d, r, (u) => -0.94, (u) => -0.928, 0.72, 0.9, 1, 3, 0.003); lay(dark, 0x3a3d40, o, d, r, -0.9, 0.9, 0.255, 0.265, 8, 1, 0.003);
-      [-0.02, -0.8].forEach((z) => lay(dark, 0x1c1e20, o, d, r, z - 0.075, z + 0.075, 0.745, 0.79, 4, 2, 0.018));             // door handles
-      dark.at(SPH, 0x1c1e20, s * 0.9, 0.985, 0.72, 0.105, 0.065, 0.07, 0, s * 0.2, 0); dark.box(0x1c1e20, s * 0.81, 0.95, 0.72, 0.1, 0.03, 0.05); // mirror
-      AX.forEach((z) => { // tyre, rim and six spokes
-        const tyre = new T.CylinderGeometry(WR, WR, 0.2, 28), rim = new T.CylinderGeometry(0.2, 0.2, 0.02, 24), x = s * 0.755;
-        dark.at(tyre, 0x17181a, x, WR, z, 1, 1, 1, 0, 0, PI / 2); dark.at(rim, 0x2a2c2e, x + s * 0.1, WR, z, 1.02, 1, 1.02, 0, 0, PI / 2);
-        shiny.add(new T.TorusGeometry(0.197, 0.014, 6, 28), new T.Matrix4().makeRotationY(PI / 2).setPosition(x + s * 0.105, WR, z), 0xc4c9cd);
-        for (let k = 0; k < 6; k++) { const a = k * PI / 3 + 0.3; shiny.box(0xc4c9cd, x + s * 0.112, WR + Math.sin(a) * 0.1, z + Math.cos(a) * 0.1, 0.022, 0.055, 0.2, -a, 0, 0); }
-        shiny.at(new T.CylinderGeometry(0.055, 0.055, 0.03, 12), 0xb0b5b9, x + s * 0.115, WR, z, 1, 1, 1, 0, 0, PI / 2);
-        dark.box(0x0c0d0e, s * 0.6, 0.45, z, 0.1, 0.5, 0.7);                                                                  // inside of the wheel arch
-      });
-      dark.box(0x15171a, s * 0.3, 0.955, 0.98, 0.5, 0.015, 0.03, 0, s * 0.12, 0);                                             // wipers
-    });
-    dark.box(0x101113, 0, 0.3, 0, 1.3, 0.2, 3.9);
-    // the diamond on the nose
-    { ray.set(new V3(0, 0.685, 4), new V3(0, 0, -1)); const h = ray.intersectObject(target, true)[0], z = h ? h.point.z : 2.1, sh = new T.Shape(), ho = new T.Path(); [[0, 0.062], [0.047, 0], [0, -0.062], [-0.047, 0]].forEach((q, i) => (i ? sh.lineTo(q[0], q[1]) : sh.moveTo(q[0], q[1]))); [[0, 0.032], [-0.023, 0], [0, -0.032], [0.023, 0]].forEach((q, i) => (i ? ho.lineTo(q[0], q[1]) : ho.moveTo(q[0], q[1]))); sh.holes.push(ho);
-      shiny.at(new T.ExtrudeGeometry(sh, { depth: 0.015, bevelEnabled: false }), 0xe4e8ea, 0, 0.685, z + 0.004, 1, 1, 1, -0.35, 0, 0); }
-    target.children.forEach((m) => m.material.dispose());
-    const std = (o) => { const m = new T.MeshStandardMaterial(Object.assign({ vertexColors: true, side: T.DoubleSide }, o)); if (env) m.envMap = env; return m; };
-    const g = new T.Group();
-    g.add(paint.mesh(std({ metalness: 0.4, roughness: 0.34 })), dark.mesh(std({ roughness: 0.75 })), glass.mesh(std({ metalness: 0.3, roughness: 0.06 })), shiny.mesh(std({ metalness: 0.25, roughness: 0.25 })));
-    return g;
-  }
-
   // ---------- the couple, hand in hand, facing +z; the ground is y = 0
   function couple() {
     const m = new Parts(), SK = 0xe0ac85, SK2 = 0xeabb98;
@@ -378,7 +283,6 @@
       { // over the fireplace
         const t = canvasTex(512, 384, (c, w, h) => { c.fillStyle = '#fbf3e2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#b8483c'; c.lineWidth = 6; c.strokeRect(20, 20, w - 40, h - 40); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#d8304a'; c.font = '110px serif'; c.fillText('\u2665', w / 2, 115); c.fillStyle = '#4a2e1a'; c.font = 'italic 46px Georgia, serif'; c.fillText('Home sweet home', w / 2, 220); c.font = 'bold 44px Georgia, serif'; c.fillText('By Haimouni', w / 2, 300); });
         const fr = new Parts(); fr.box(0x5c3a24, 3.3, 2.42, -1.115, 1.1, 0.84, 0.03); this.fineIn = [fr.mesh(this.inside.material), new T.Mesh(new T.PlaneGeometry(1, 0.75), new T.MeshStandardMaterial({ map: t, roughness: 0.9, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3 }))]; this.fineIn[1].position.set(3.3, 2.42, -1.095); this.fineIn.forEach((q) => fine.add(q)); }
-      const car = laguna(env); car.position.set(CAR[0], 0.14, CAR[1]); car.rotation.y = CAR[2]; root.add(car);
       const pair = couple().mesh(G.sunShadow(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide }))); pair.position.set(-0.6, 0.12, 8.4); pair.rotation.y = 0.1; fine.add(pair);
       { // name board by the gate
         const x = -gate[0] - 1.9, z = gz + 0.9, p = new Parts(); [-0.8, 0.8].forEach((s) => p.box(0x6b4429, x + s, 0.85, z, 0.12, 1.7, 0.12)); p.box(0x7a5030, x, 1.35, z, 1.9, 0.72, 0.08); fine.add(p.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
@@ -386,11 +290,12 @@
         const b = new T.Mesh(new T.PlaneGeometry(1.84, 0.68), new T.MeshStandardMaterial({ map: t, roughness: 0.9 })); b.position.set(x, 1.35, z + 0.045); fine.add(b); }
 
       root.updateMatrixWorld(true); root.traverse((o) => { o.matrixAutoUpdate = false; }); this.door.matrixAutoUpdate = true; world.scene.add(root); this.doorA = 0; this.y0 = y0; this.inv = root.matrixWorld.clone().invert();
-      this.round = [[-0.95, 8.4, 0.35], [-0.27, 8.4, 0.35]].concat([-1.45, 0, 1.45].map((k) => [CAR[0] + Math.sin(CAR[2]) * k, CAR[1] + Math.cos(CAR[2]) * k, 0.95]), spots.map((q) => [q[0], q[1], 0.45 * q[3]])); this.hedge = []; for (let t = 0; t <= T_GATE; t += 0.02) { const p = garden(t); this.hedge.push(p, [-p[0], p[1]]); }
+      this.round = [[-0.95, 8.4, 0.35], [-0.27, 8.4, 0.35]].concat(spots.map((q) => [q[0], q[1], 0.45 * q[3]])); this.hedge = []; for (let t = 0; t <= T_GATE; t += 0.02) { const p = garden(t); this.hedge.push(p, [-p[0], p[1]]); }
       this.chimney = new V3(3.3, 9.2, -1.8).applyMatrix4(root.matrixWorld);
-      // what bombs and aircraft run into: the house, then the car and the couple
+      // what bombs and aircraft run into: the house and the couple (the car brings its own: js/car.js)
       const solid = (x0, x1, z0, z1, h) => { const a = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map((q) => new V3(q[0], 0, q[1]).applyMatrix4(root.matrixWorld)), xs = a.map((q) => q.x), zz = a.map((q) => q.z), X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zz), Z1 = Math.max(...zz); world.addShielded({ x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, hw: (X1 - X0) / 2, hd: (Z1 - Z0) / 2, h: y0 + h, name: DH.name }); };
-      solid(-5, 5, -5, 4.6, 7.2); solid(3.8, 7.4, 8.6, 12.2, 1.45); solid(-1.1, -0.1, 7.9, 8.9, 1.8);
+      solid(-5, 5, -5, 4.6, 7.2); solid(-1.1, -0.1, 7.9, 8.9, 1.8);
+      this.gate = new V3(0, 0, tip).applyMatrix4(root.matrixWorld); G.Car.home(this, CAR, env); // the Laguna, parked at CAR: x, z, turn
     }
     // ---------- for someone on foot. Points are in the house's own coordinates (see local)
     local(p, out) { return out.copy(p).applyMatrix4(this.inv); }

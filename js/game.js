@@ -276,7 +276,7 @@
     }
     if (g.state === 'cine') { if (code === 'Escape') G.Story.skip(true); else if (code === 'Enter') G.Story.skip(); else if (code === 'KeyM') G.audio.toggleMute(); return; }
     if (code === 'Escape' && !$('quests').classList.contains('hidden')) { $('qClose').click(); return; }
-    if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly' || g.state === 'walk') { g.paused = g.state; g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
+    if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly' || g.state === 'walk') { g.paused = g.state; g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); G.Car.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
     if (code === 'KeyM') msg(G.audio.toggleMute() ? 'Sound off' : 'Sound on');
     if (code === 'KeyH') $('help').classList.toggle('hidden');
     if (g.state === 'walk') { G.Walk.press(code); return; }
@@ -1204,8 +1204,8 @@
     G.Walk.update(dt, keys, G.pad); if (keys.Space || G.pad.held.Space) G.Walk.jump();
     g.weather.update(dt, null); updateBombs(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); syncModel(0);
     w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727);
-    G.Walk.camera(camera, dt); w.update(dt, camera.position); finishCamera(dt, P); if (G.Walk.inside) g.weather.rain.visible = false; fx.update(dt, camera.position);
-    G.audio.update({ rpm: 0, ab: 0, V: 0, mach: 0, cockpit: G.Walk.inside, rain: g.weather.view.rain, rear: 0, active: false, gearMove: false, flapMove: false, buffet: 0, air: 1 }, dt);
+    G.Walk.camera(camera, dt); w.update(dt, camera.position); finishCamera(dt, P); if (G.Walk.inside || G.Car.fp) g.weather.rain.visible = false; fx.update(dt, camera.position);
+    G.audio.update({ rpm: 0, ab: 0, V: 0, mach: 0, cockpit: G.Walk.inside || G.Car.fp, rain: g.weather.view.rain, rear: 0, active: false, gearMove: false, flapMove: false, buffet: 0, air: 1 }, dt);
     setOp(elFlash, clamp(fx.flash, 0, 1)); setOp(elVig, 0); G.Walk.hud(g.hctx); if (hudC._on !== true) { hudC._on = true; hudC.style.visibility = 'visible'; }
   }
 
