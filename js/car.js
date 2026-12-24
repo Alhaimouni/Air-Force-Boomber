@@ -1,149 +1,11 @@
-// The grey 1998 Renault Laguna in front of the devhouse, and driving it: the model with its cabin and opening door, getting in
+// The grey 1998 Renault Laguna in front of the devhouse, and driving it: getting in
 // and out on foot, the engine, gearbox and tyres, the cameras, lights, sound and dashboard. Nothing in the game can damage it.
 // js/walk.js hands over to G.Car at the top of its update, camera and press while someone is in the car.
 (function () {
   'use strict';
-  const T = THREE, V3 = T.Vector3, clamp = G.clamp, PI = Math.PI, Parts = G.Parts;
-  const WHEELS = [[0.755, 1.37], [-0.755, 1.37], [0.755, -1.30], [-0.755, -1.30]], BASE = 2.67, WR = 0.31, SEAT = [0.36, 0.04, -0.19], EYE = [0.36, 1.17, -0.2], HINGE = [0.86, 0, 0.9], HUB = [0.36, 0.8, 0.25], TILT = 0.42;
+  const T = THREE, V3 = T.Vector3, clamp = G.clamp, PI = Math.PI;
+  const { WHEELS, WR, SEAT, HUB, TILT } = G.Laguna, BASE = 2.67, EYE = [0.36, 1.17, -0.2];
   const canvasTex = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
-
-  // ---------- seats, dashboard, console and door cards, all in the merged dark mesh
-  function cabin(m, door) {
-    const SEATC = 0x4a4e57, SIDE = 0x34373d, DASH = 0x26282b, CARD = 0x3a3c40, CYL = new T.CylinderGeometry(1, 1, 1, 18);
-    m.box(0x1d1e20, 0, 0.405, -0.25, 1.5, 0.02, 2.2);
-    [-1, 1].forEach((s) => {
-      const x = s * 0.36; m.box(SEATC, x, 0.49, -0.24, 0.42, 0.13, 0.5, -0.08); [-1, 1].forEach((e) => { m.box(SIDE, x + e * 0.225, 0.52, -0.24, 0.07, 0.15, 0.5, -0.08); m.box(SIDE, x + e * 0.215, 0.82, -0.555, 0.07, 0.52, 0.13, -0.2); });
-      m.box(SEATC, x, 0.82, -0.56, 0.4, 0.6, 0.11, -0.2); m.box(SIDE, x, 1.2, -0.65, 0.24, 0.15, 0.08, -0.15); [-0.06, 0.06].forEach((e) => m.box(0x9a9da0, x + e, 1.11, -0.63, 0.012, 0.08, 0.012));
-      m.box(CARD, s < 0 ? -0.8 : 0.8, 0.6, -0.72, 0.03, 0.56, 0.96); (s < 0 ? m : door).box(CARD, s * 0.8, 0.6, 0.365, 0.03, 0.56, 1.05); (s < 0 ? m : door).box(SIDE, s * 0.765, 0.68, 0.25, 0.06, 0.05, 0.55); (s < 0 ? m : door).box(0x9a9da0, s * 0.78, 0.76, 0.52, 0.02, 0.025, 0.1); (s < 0 ? m : door).at(CYL, 0x17181a, s * 0.782, 0.46, 0.6, 0.09, 0.012, 0.09, 0, 0, PI / 2);
-    });
-    m.box(SEATC, 0, 0.5, -1.05, 1.36, 0.16, 0.46, -0.08); m.box(SEATC, 0, 0.8, -1.33, 1.36, 0.52, 0.12, -0.25); m.box(0x2a2c30, 0, 0.955, -1.5, 1.5, 0.02, 0.5); // back seat and parcel shelf
-    m.box(DASH, 0, 0.84, 0.86, 1.6, 0.18, 0.44); m.box(DASH, 0, 0.93, 0.84, 1.56, 0.03, 0.5, 0.06); m.box(0x1c1d1f, 0, 0.66, 0.76, 1.5, 0.2, 0.18, 0.2); // dashboard
-    m.box(DASH, HUB[0], 0.955, 0.6, 0.42, 0.025, 0.2, 0.05); [-1, 1].forEach((s) => m.box(DASH, HUB[0] + s * 0.2, 0.885, 0.62, 0.02, 0.15, 0.16)); // the hood over the dials
-    m.box(0x303236, 0, 0.74, 0.62, 0.3, 0.3, 0.12, 0.25); m.box(0x0c0d0f, 0, 0.8, 0.555, 0.2, 0.05, 0.01, 0.25); [-0.09, 0, 0.09].forEach((x) => m.at(CYL, 0x17181a, x, 0.68, 0.578, 0.022, 0.02, 0.022, PI / 2 + 0.25)); [-0.075, 0.075].forEach((x) => m.box(0x0c0d0f, x, 0.875, 0.575, 0.12, 0.055, 0.02, 0.25));
-    m.box(0x26282b, 0, 0.47, 0.1, 0.2, 0.16, 1.0); m.limb(0x17181a, [0, 0.55, 0.24], [0, 0.68, 0.19], 0.012, 0.012); m.at(new T.SphereGeometry(1, 12, 8), 0x101113, 0, 0.7, 0.185, 0.028, 0.034, 0.028); m.box(0x17181a, 0, 0.58, -0.16, 0.04, 0.04, 0.2, -0.2); // gear lever and handbrake
-    m.box(0x17181a, 0, 1.285, 0.28, 0.22, 0.06, 0.03); m.limb(0x17181a, [HUB[0], 0.79, 0.28], [HUB[0], 0.68, 0.7], 0.035, 0.045); [-0.09, 0, 0.09].forEach((x) => m.box(0x0c0d0f, HUB[0] + x, 0.5, 0.72, 0.06, 0.07, 0.02, 0.5));
-  }
-
-  // ---------- 1998 Renault Laguna (first generation, face-lifted): 4.51 m long, 1.75 m wide, 1.43 m high, nose toward +z
-  function laguna(env) {
-    const SPH = new T.SphereGeometry(1, 14, 10), DZ = [-0.17, 0.9], between = (z) => z > DZ[0] && z < DZ[1]; // DZ: the driver's door, on the left (+x)
-    const L0 = -2.25, L1 = 2.26, AX = [1.37, -1.30], WR = 0.31, AR = 0.365;
-    const curve = (pts) => (z) => { if (z <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (z <= pts[i][0]) { const a = pts[i - 1], b = pts[i], t = (z - a[0]) / (b[0] - a[0]), s = t * t * (3 - 2 * t) * 0.5 + t * 0.5; return a[1] + (b[1] - a[1]) * s; } return pts[pts.length - 1][1]; };
-    const top = curve([[-2.25, 0.86], [-2.2, 0.97], [-2.08, 1.015], [-1.7, 1.0], [-1, 0.95], [0.9, 0.93], [1.35, 0.885], [1.8, 0.8], [2.05, 0.72], [2.18, 0.64], [2.26, 0.54]]); // rear deck, sills of the windows, bonnet
-    const wid = curve([[-2.25, 0.74], [-2.1, 0.81], [-1.6, 0.862], [-0.6, 0.876], [0.8, 0.876], [1.5, 0.862], [1.95, 0.81], [2.26, 0.71]]);
-    const low = curve([[-2.25, 0.33], [-2.0, 0.27], [-1.6, 0.2], [1.8, 0.19], [2.1, 0.2], [2.26, 0.25]]);
-    const bow = (x, z) => { const k = z > 0 ? G.smoothstep(1.5, 2.2, z) * 0.3 : -G.smoothstep(1.6, 2.2, -z) * 0.2; return z - k * Math.pow(Math.abs(x) / 0.8, 2.4); }; // the ends are rounded in plan
-    const zs = []; for (let z = L0; z < L1 - 0.001; z += AX.some((a) => Math.abs(z - a) < 0.42) ? 0.045 : Math.abs(z) > 1.95 ? 0.05 : 0.11) zs.push(z); zs.push(L1);
-    const exact = (a, vs) => vs.forEach((v) => { const i = a.findIndex((q) => q > v - 0.02); if (Math.abs(a[i] - v) < 0.03) a[i] = v; else a.splice(i, 0, v); }); exact(zs, DZ); // rows fall exactly on the edges of the door
-    const ring = (z) => {
-      const w = wid(z), t = top(z), b = low(z); let arch = 0; AX.forEach((a) => { const d = Math.abs(z - a); if (d < AR) arch = Math.max(arch, WR + Math.sqrt(AR * AR - d * d)); });
-      const sh = t - 0.075 - 0.04 * G.smoothstep(0.9, 2, z), y = (v) => Math.max(v, b, arch), out = [[0, y(b)], [w * 0.88, y(b)], [w * 0.955, y(b + 0.07)], [w * 0.985, y(b + (sh - b) * 0.32)], [w, y(b + (sh - b) * 0.55)], [w * 0.99, y(b + (sh - b) * 0.8)], [w * 0.955, y(sh)], [w * 0.9, y(sh + (t - sh) * 0.62)], [w * 0.78, y(t - 0.012)], [w * 0.5, y(t + 0.012)], [w * 0.22, y(t + 0.022)], [0, y(t + 0.025)]];
-      return out;
-    };
-    // rows of points to a smooth surface, both sides of the car, shared out over several pieces: pick(i, j, side) says which one a tile belongs to
-    const grid = (rows, pick, count) => {
-      const p = [], ix = [], sets = Array.from({ length: count || 1 }, () => []), n = rows[0].length;
-      [1, -1].forEach((sd) => { const o = p.length / 3; rows.forEach((r) => r.forEach((q) => p.push(q[0] * sd, q[1], q[2])));
-        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = o + i * n + j, b = a + 1, c = a + n, d = c + 1, q = sd > 0 ? [a, c, b, b, c, d] : [a, b, c, b, d, c], k = pick ? pick(i, j, sd) : 0; ix.push(...q); if (k >= 0) sets[k].push(...q); } });
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
-      const N = g.attributes.normal, P = g.attributes.position, half = p.length / 6; // the two halves share their centre line
-      for (let i = 0; i < half; i++) if (Math.abs(P.getX(i)) < 1e-6) { const y = N.getY(i), z = N.getZ(i), l = Math.hypot(y, z) || 1; N.setXYZ(i, 0, y / l, z / l); N.setXYZ(i + half, 0, y / l, z / l); }
-      if (!pick) return g; return [g].concat(sets.map((q) => { const e = new T.BufferGeometry(); e.setAttribute('position', P); e.setAttribute('normal', N); e.setIndex(q); return e; }));
-    };
-    const rows = zs.map((z) => ring(z).map((q) => [q[0], q[1], bow(q[0], z)]));
-    // flat-ish caps close the nose and the tail
-    const cap = (z, out) => { const r = ring(z), rr = []; for (let k = 0; k <= 6; k++) rr.push(r.map((q) => { const x = q[0] * (1 - k / 6); return [x, q[1], bow(x, z) + out * Math.sin((q[1] - r[0][1]) / (r[11][1] - r[0][1]) * PI) * 0.03]; })); return rr; };
-    const paint = new Parts(), dark = new Parts(), glass = new Parts(), shiny = new Parts(), dPaint = new Parts(), dDark = new Parts(), dGlass = new Parts(), front = new Parts(), rear = new Parts(), ID = new T.Matrix4(), GREY = 0x86888a;
-    // open at the top between the windscreen and the parcel shelf: that is the cabin
-    const [bodyG, shell, doorG] = grid(rows, (i, j, sd) => { const z = (zs[i] + zs[i + 1]) / 2; return j >= 7 && z > -1.3 && z < 0.8 ? -1 : sd > 0 && j > 0 && j < 7 && between(z) ? 1 : 0; }, 2), noseG = grid(cap(L1, 1)), tailG = grid(cap(L0, -1).reverse());
-    [shell, noseG, tailG].forEach((g) => paint.add(g, ID, GREY)); dPaint.add(doorG, ID, GREY);
-    // cabin: screen, roof and the long sloping tailgate of the hatchback
-    const roof = curve([[-1.95, 0.99], [-1.55, 1.15], [-1.0, 1.345], [-0.55, 1.405], [-0.1, 1.415], [0.22, 1.375], [0.5, 1.235], [1.04, 0.92]]);
-    const cz = []; for (let z = -1.95; z < 1.041; z += 0.0575) cz.push(z); exact(cz, [DZ[0]]);
-    const cRing = (z) => { const h = roof(z), b = Math.min(0.93, h - 0.01), wb = 0.8 - 0.1 * G.smoothstep(1.1, 1.95, -z) - 0.05 * G.smoothstep(0.6, 1.04, z), wt = wb - (h - b) * 0.42, e = Math.min(0.05, (h - b) * 0.4);
-      return [[wb, b - 0.05], [wb - 0.01, b + 0.02], [wb - (wb - wt) * 0.5, b + (h - e - b) * 0.5], [wt, h - e], [wt - 0.03, h - e * 0.35], [wt - 0.09, h], [wt * 0.45, h + 0.018], [0, h + 0.024]].map((q) => [q[0], q[1], z]); };
-    const cr = cz.map(cRing), isGlass = (i, j) => { const z = (cz[i] + (cz[i + 1] || cz[i])) / 2, h = roof(z);
-      if (j === 1 || j === 2) return h - 0.93 > 0.12 && z < 0.72 && z > -1.42 && !(Math.abs(z + 0.17) < 0.04) && !(Math.abs(z + 0.98) < 0.035);
-      return j >= 5 && ((z > 0.24 && z < 1.0) || (z < -0.98 && z > -1.86)); };
-    const inDoor = (i, j, sd) => sd > 0 && j < 3 && between((cz[i] + cz[i + 1]) / 2) && cz[i] < 0.74, cab = grid(cr, (i, j, sd) => (isGlass(i, j) ? 2 : 0) + (inDoor(i, j, sd) ? 1 : 0), 4);
-    paint.add(cab[1], ID, GREY); dPaint.add(cab[2], ID, GREY); glass.add(cab[3], ID, 0x1c2629); dGlass.add(cab[4], ID, 0x1c2629);
-    const lining = new T.Matrix4().makeScale(0.972, 1, 1).setPosition(0, -0.012, 0); dark.add(cab[1], lining, 0xa9a59b); dDark.add(cab[2], lining, 0x8d8a82);
-    // lamps, trim and shut lines are laid on the bodywork by casting rays at it
-    const target = new T.Group(); [bodyG, noseG, tailG].forEach((g) => target.add(new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide })))); target.updateMatrixWorld(true); const ray = new T.Raycaster();
-    const lay = (parts, hex, o, dir, right, w0, w1, h0, h1, nu, nv, lift) => { // o: origin of the patch plane; w/h may be functions of the other axis
-      const D = new V3(...dir).normalize(), R = new V3(...right).normalize(), p = [], ix = [], F = (f, k) => (typeof f === 'function' ? f(k) : f); let last = null;
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-        const u = i / nu, a = F(w0, u) + (F(w1, u) - F(w0, u)) * u, y = F(h0, u) + (F(h1, u) - F(h0, u)) * (j / nv), q = new V3(...o).addScaledVector(R, a); q.y = y; ray.set(q, D); const h = ray.intersectObject(target, true)[0]; if (h) last = h.point; const e = (h ? h.point : last || q).clone().addScaledVector(D, -(lift || 0.008)); p.push(e.x, e.y, e.z); }
-      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; ix.push(a, b, c, b, d, c); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals();
-      const N = g.attributes.normal; let s = 0; for (let i = 0; i < N.count; i++) s += N.getX(i) * D.x + N.getY(i) * D.y + N.getZ(i) * D.z; if (s > 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } g.setIndex(ix); g.computeVertexNormals(); }
-      parts.add(g, ID, hex);
-    };
-    const TRIM = 0x24272a, disc = (u) => Math.sqrt(Math.max(0, 1 - (2 * u - 1) * (2 * u - 1)));
-    // front, seen from ahead
-    const f = [0, 0, 4], fd = [0, 0, -1], rx = [1, 0, 0];
-    lay(dark, TRIM, f, fd, rx, -0.69, 0.69, 0.475, 0.535, 24, 1, 0.024);                                                      // bumper strip
-    lay(dark, 0x0e1012, f, fd, rx, -0.36, 0.36, (u) => 0.60 - 0.0 * u, (u) => 0.665 - 0.05 * Math.pow(Math.abs(u - 0.5) < 0.17 ? 1 - Math.abs(u - 0.5) / 0.17 : 0, 0.8), 18, 2, 0.006); // slim grille that dips under the badge
-    lay(dark, 0x101214, f, fd, rx, -0.4, 0.4, 0.27, 0.335, 10, 1, 0.006); lay(paint, GREY, f, fd, rx, -0.4, 0.4, 0.296, 0.306, 10, 1, 0.014);   // lower intake
-    lay(shiny, 0xf2f2ee, f, fd, rx, -0.26, 0.26, 0.375, 0.465, 4, 1, 0.02);                                                 // number plate
-    [-1, 1].forEach((s) => {
-      const a = s > 0 ? 0.35 : -0.775, b = s > 0 ? 0.775 : -0.35, o = (u) => (s > 0 ? u : 1 - u);                            // headlamps: slim inside, deeper where they wrap round the corner
-      lay(dark, 0x3c4144, f, fd, rx, a - 0.012, b + 0.012, (u) => 0.565 + 0.012 * o(u), (u) => 0.672 + 0.075 * o(u), 12, 3, 0.006);
-      lay(front, 0xd9e1e6, f, fd, rx, a, b, (u) => 0.575 + 0.012 * o(u), (u) => 0.66 + 0.075 * o(u), 12, 3, 0.013);
-      lay(shiny, 0x8d979d, [s * 0.52, 0, 4], fd, rx, -0.04, 0.04, (u) => 0.628 - 0.036 * disc(u), (u) => 0.628 + 0.036 * disc(u), 10, 2, 0.02);
-      lay(shiny, 0xe8eef0, [s * 0.6, 0, 4], fd, rx, -0.052, 0.052, (u) => 0.335 - 0.05 * disc(u), (u) => 0.335 + 0.05 * disc(u), 10, 2, 0.016);                              // fog lamps
-    });
-    // rear: wide lamps either side of the plate, amber above red
-    const b = [0, 0, -4], bd = [0, 0, 1];
-    lay(dark, TRIM, b, bd, rx, -0.72, 0.72, 0.545, 0.615, 16, 1, 0.012); lay(dark, 0x2a2d30, b, bd, rx, -0.36, 0.36, 0.70, 0.86, 6, 2, 0.006); lay(shiny, 0xf2f2ee, b, bd, rx, -0.26, 0.26, 0.73, 0.83, 4, 1, 0.016);
-    [-1, 1].forEach((s) => { const x0 = s > 0 ? 0.36 : -0.72, x1 = s > 0 ? 0.72 : -0.36; lay(rear, 0xb01018, b, bd, rx, x0, x1, 0.70, 0.79, 6, 1, 0.01); lay(shiny, 0xe07a18, b, bd, rx, x0, x1, 0.79, 0.86, 6, 1, 0.01); });
-    // sides
-    [-1, 1].forEach((s) => {
-      const o = [s * 3, 0, 0], d = [-s, 0, 0], r = [0, 0, 1];
-      lay(dark, TRIM, o, d, r, -0.86, s > 0 ? -0.18 : 0.92, 0.50, 0.56, 14, 1, 0.014); if (s > 0) lay(dDark, TRIM, o, d, r, -0.16, 0.89, 0.50, 0.56, 9, 1, 0.014); lay(dark, TRIM, o, d, r, 1.76, 2.1, 0.475, 0.535, 5, 1, 0.012); lay(dark, TRIM, o, d, r, -2.13, -1.7, 0.545, 0.61, 5, 1, 0.012);
-      [0.9, -0.17].forEach((z) => lay(dark, 0x3a3d40, o, d, r, z - 0.006, z + 0.006, 0.26, 0.9, 1, 9, 0.003)); lay(dark, 0x3a3d40, o, d, r, (u) => -0.94, (u) => -0.928, 0.72, 0.9, 1, 3, 0.003); lay(dark, 0x3a3d40, o, d, r, -0.9, s > 0 ? -0.17 : 0.9, 0.255, 0.265, 8, 1, 0.003);
-      [-0.02, -0.8].forEach((z, i) => lay(s > 0 && !i ? dDark : dark, 0x1c1e20, o, d, r, z - 0.075, z + 0.075, 0.745, 0.79, 4, 2, 0.018));             // door handles
-      const mp = s > 0 ? dDark : dark; mp.at(SPH, 0x1c1e20, s * 0.9, 0.985, 0.72, 0.105, 0.065, 0.07, 0, s * 0.2, 0); mp.box(0x1c1e20, s * 0.81, 0.95, 0.72, 0.1, 0.03, 0.05); // mirror
-      AX.forEach((z) => dark.box(0x0c0d0e, s * 0.56, 0.45, z, 0.06, 0.5, 0.74)); // inside of the wheel arch
-      dark.box(0x15171a, s * 0.3, 0.955, 0.98, 0.5, 0.015, 0.03, 0, s * 0.12, 0);                                             // wipers
-    });
-    dark.box(0x101113, 0, 0.3, 0, 1.3, 0.2, 3.9);
-    // the diamond on the nose
-    { ray.set(new V3(0, 0.685, 4), new V3(0, 0, -1)); const h = ray.intersectObject(target, true)[0], z = h ? h.point.z : 2.1, sh = new T.Shape(), ho = new T.Path(); [[0, 0.062], [0.047, 0], [0, -0.062], [-0.047, 0]].forEach((q, i) => (i ? sh.lineTo(q[0], q[1]) : sh.moveTo(q[0], q[1]))); [[0, 0.032], [-0.023, 0], [0, -0.032], [0.023, 0]].forEach((q, i) => (i ? ho.lineTo(q[0], q[1]) : ho.moveTo(q[0], q[1]))); sh.holes.push(ho);
-      shiny.at(new T.ExtrudeGeometry(sh, { depth: 0.015, bevelEnabled: false }), 0xe4e8ea, 0, 0.685, z + 0.004, 1, 1, 1, -0.35, 0, 0); }
-    target.children.forEach((m) => m.material.dispose());
-    cabin(dark, dDark);
-    const std = (o) => { const m = new T.MeshStandardMaterial(Object.assign({ vertexColors: true, side: T.DoubleSide }, o)); if (env) m.envMap = env; return m; };
-    const car = new T.Group(), body = new T.Group(), door = new T.Group(), M = { paint: std({ metalness: 0.4, roughness: 0.34 }), dark: std({ roughness: 0.75 }), glass: std({ metalness: 0.3, roughness: 0.06, transparent: true, opacity: 0.62, depthWrite: false }), shiny: std({ metalness: 0.25, roughness: 0.25 }) };
-    [M.paint, M.dark].forEach((q) => G.sunShadow(q)); car.rotation.order = body.rotation.order = 'YXZ'; car.add(body); body.add(door);
-    const front_ = front.mesh(std({ metalness: 0.25, roughness: 0.2, emissive: 0xfff0cc, emissiveIntensity: 0 })), rear_ = rear.mesh(std({ metalness: 0.1, roughness: 0.3, emissive: 0xff1008, emissiveIntensity: 0 })), pane = glass.mesh(M.glass, false), dPane = dGlass.mesh(M.glass, false);
-    body.add(paint.mesh(M.paint), dark.mesh(M.dark), shiny.mesh(M.shiny), front_, rear_, pane);
-    door.position.set(...HINGE); [dPaint.mesh(M.paint), dDark.mesh(M.dark), dPane].forEach((q) => { q.position.set(-HINGE[0], -HINGE[1], -HINGE[2]); door.add(q); });
-    { // number plates
-      const t = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h); c.strokeStyle = '#15171a'; c.lineWidth = 4; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = '#15171a'; c.font = 'bold 40px "Arial Narrow", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HAIMOUNI', w / 2, h / 2 + 2); }), pm = new T.MeshStandardMaterial({ map: t, roughness: 0.5 });
-      [[0.42, 2.0, 0, -1], [0.78, -2.0, PI, 1]].forEach((q) => { ray.set(new V3(0, q[0], q[3] * -4), new V3(0, 0, q[3])); const h = ray.intersectObject(target, true)[0], p = new T.Mesh(new T.PlaneGeometry(0.5, q[3] > 0 ? 0.095 : 0.085), pm); p.position.set(0, q[0], (h ? h.point.z : q[1]) - q[3] * 0.032); p.rotation.y = q[2]; body.add(p); }); }
-    // four wheels, each on a pivot that steers and a hub that turns
-    const wheels = WHEELS.map((w, i) => {
-      const s = Math.sign(w[0]), m = new Parts(), pivot = new T.Group(), hub = new T.Group();
-      m.at(new T.CylinderGeometry(WR, WR, 0.17, 32), 0x17181a, 0, 0, 0, 1, 1, 1, 0, 0, PI / 2); m.at(new T.CylinderGeometry(WR - 0.02, WR - 0.02, 0.2, 32), 0x1b1c1e, 0, 0, 0, 1, 1, 1, 0, 0, PI / 2); m.at(new T.CylinderGeometry(0.2, 0.2, 0.02, 24), 0x2a2c2e, s * 0.1, 0, 0, 1.02, 1, 1.02, 0, 0, PI / 2);
-      m.add(new T.TorusGeometry(0.197, 0.014, 6, 28), new T.Matrix4().makeRotationY(PI / 2).setPosition(s * 0.105, 0, 0), 0xc4c9cd); for (let k = 0; k < 6; k++) { const a = k * PI / 3 + 0.3; m.box(0xc4c9cd, s * 0.112, Math.sin(a) * 0.1, Math.cos(a) * 0.1, 0.022, 0.055, 0.2, -a, 0, 0); } m.at(new T.CylinderGeometry(0.055, 0.055, 0.03, 12), 0xb0b5b9, s * 0.115, 0, 0, 1, 1, 1, 0, 0, PI / 2);
-      pivot.position.set(w[0], WR, w[1]); hub.add(m.mesh(M.wheel || (M.wheel = std({ metalness: 0.1, roughness: 0.55 })))); pivot.add(hub); car.add(pivot); return { pivot, hub, front: i < 2 };
-    });
-    // steering wheel
-    const sw = new T.Group(), rim = new Parts(); rim.add(new T.TorusGeometry(0.185, 0.015, 8, 36), ID, 0x17181a); rim.at(SPH, 0x222427, 0, -0.01, 0, 0.07, 0.055, 0.03); [[-1, 0.1], [1, 0.1], [0, -1]].forEach((q) => { const a = Math.atan2(q[1], q[0]); rim.box(0x222427, Math.cos(a) * 0.115, Math.sin(a) * 0.115, 0, 0.14, 0.035, 0.016, 0, 0, a); });
-    const col_ = new T.Group(); col_.position.set(...HUB); col_.rotation.x = TILT; sw.add(rim.mesh(M.dark)); col_.add(sw); body.add(col_);
-    // dials: speed to 220 on the left, revs to 7 on the right (as the driver sees them)
-    const face = canvasTex(512, 200, (c, w, h) => { c.fillStyle = '#0b0d0f'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
-      [[130, 220, 20, 10, 1], [382, 7, 1, 0.5, 1]].forEach((d) => { for (let v = 0; v <= d[1] + 1e-6; v += d[3]) { const a = (-225 + 270 * v / d[1]) * PI / 180, big = Math.abs(v / d[2] - Math.round(v / d[2])) < 1e-6, r0 = big ? 72 : 78; c.strokeStyle = d[1] === 7 && v >= 6 ? '#ff5a3c' : '#e8ecef'; c.lineWidth = big ? 4 : 2; c.beginPath(); c.moveTo(d[0] + Math.cos(a) * r0, 100 + Math.sin(a) * r0); c.lineTo(d[0] + Math.cos(a) * 88, 100 + Math.sin(a) * 88); c.stroke(); if (big && (d[1] === 7 || v % 40 === 0)) { c.fillStyle = '#e8ecef'; c.font = 'bold 19px Arial'; c.fillText(v, d[0] + Math.cos(a) * 54, 100 + Math.sin(a) * 54); } } });
-      c.fillStyle = '#9aa4ac'; c.font = '14px Arial'; c.fillText('km/h', 130, 160); c.fillText('rpm x1000', 382, 160); });
-    const dials = new T.Group(); dials.position.set(HUB[0], 0.875, 0.6); dials.rotation.set(0.3, PI, 0, 'YXZ'); dials.add(new T.Mesh(new T.PlaneGeometry(0.36, 0.14), new T.MeshBasicMaterial({ map: face, color: 0x9a9a9a })));
-    const needle = (x) => { const n = new T.Group(), b = new T.Mesh(new T.PlaneGeometry(0.05, 0.003), new T.MeshBasicMaterial({ color: 0xff4a2a })); b.position.x = 0.022; n.add(b); n.position.set(x, 0, 0.003); dials.add(n); return n; }, nV = needle(-0.0886), nR = needle(0.0886); body.add(dials);
-    // the driver: the same person who walks about, holding the wheel wherever it has turned to
-    const man = G.Person('pilot'); man.root.visible = false; man.root.position.set(...SEAT); body.add(man.root);
-    const FD = new V3(0.12, -0.42, 0.9).normalize(), hg = G.AF.handGeo({ r: 0.015, civ: 1 }, FD.toArray()), hm = std({ roughness: 0.6 }), W = G.AF.handWrist(0.015), wrist = new V3(...W).addScaledVector(FD, 0.03);
-    const grips = [1, -1].map((s) => { const q = new T.Group(), m = new T.Mesh(hg, hm); m.scale.x = -s; q.add(m); q.visible = false; col_.add(q); return { s, q, wrist: wrist.clone().setX(-s * wrist.x) }; }); // closed hands on the rim, shown in place of the open ones
-    return { car, body, door, wheels, sw, nV, nR, man, grips, front: front_, rear: rear_, glass: M.glass, panes: [pane, dPane] };
-  }
 
   // ---------- state
   const GR = [3.36, 1.86, 1.32, 1.03, 0.82], FINAL = 3.87, MASS = 1300, GRAV = 9.81, TOP = 6100; // a 1.8 litre 16-valve, 120 hp
@@ -197,13 +59,13 @@
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p, 3)); geo.setAttribute('color', new T.BufferAttribute(c, 3)); geo.setIndex(ix);
     beam = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); beam.frustumCulled = false; beam.visible = false; world.scene.add(beam);
     const tex = canvasTex(64, 64, (x) => { const q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.15, 'rgba(255,255,255,0.5)'); q.addColorStop(0.5, 'rgba(255,255,255,0.1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); });
-    halos = [[0.56, 0.66, 2.16, 1], [-0.56, 0.66, 2.16, 1], [0.56, 0.76, -2.26, -1], [-0.56, 0.76, -2.26, -1]].map((q) => { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, color: q[3] > 0 ? 0xfff0cc : 0xff1a0c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); s.position.set(q[0], q[1], q[2]); s.userData.d = q[3]; s.visible = false; M.body.add(s); return s; });
+    halos = [[0.52, 0.652, 2.13, 1], [-0.52, 0.652, 2.13, 1], [0.6, 0.76, -2.2, -1], [-0.6, 0.76, -2.2, -1]].map((q) => { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, color: q[3] > 0 ? 0xfff0cc : 0xff1a0c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); s.position.set(q[0], q[1], q[2]); s.userData.d = q[3]; s.userData.p = s.position.clone(); s.visible = false; M.body.add(s); return s; });
   }
   function lamps(dt, cam) {
     const night = G.WX.u.value[G.WX.S0].y, driving = mode === 'drive', on = lights === 1 || (lights === 0 && driving && night > 0.25), k = on ? 0.25 + 0.75 * night : 0;
     M.front.material.emissiveIntensity = on ? 2.5 : 0; M.rear.material.emissiveIntensity = (on ? 0.5 : 0) + (driving && braking ? 2.2 : 0);
     M.car.updateMatrixWorld(true); const c = cam && _a.copy(cam).applyMatrix4(_mi.copy(M.car.matrixWorld).invert());
-    halos.forEach((s) => { const f = s.userData.d > 0, e = f ? (on ? 0.35 + 0.65 * night : 0) : (on ? 0.25 : 0) + (driving && braking ? 0.6 : 0), a = c ? clamp((c.z * s.userData.d - 2.2) / Math.max(4, Math.abs(c.x) * 1.2), 0, 1) : 0; s.visible = e * a > 0.02 && !(first && driving); s.material.opacity = e * a; s.scale.setScalar(f ? 1.5 : 0.8); });
+    halos.forEach((s) => { const f = s.userData.d > 0, e = f ? (on ? 0.35 + 0.65 * night : 0) : (on ? 0.25 : 0) + (driving && braking ? 0.6 : 0), a = c ? clamp((c.z * s.userData.d - 2.2) / Math.max(4, Math.abs(c.x) * 1.2), 0, 1) : 0; s.visible = e * a > 0.02 && !(first && driving); s.material.opacity = e * a; s.scale.setScalar(f ? 1.15 : 0.7); if (c && s.visible) s.position.copy(c).sub(s.userData.p).normalize().multiplyScalar(f ? 0.95 : 0.6).add(s.userData.p); }); // held toward the eye, so that the bodywork does not cut through the glow
     beam.visible = on && night > 0.02; if (!beam.visible) return;
     beam.material.color.setScalar(0.55 * night); const P = beam.geometry.attributes.position; beam.position.set(pos.x, pos.y, pos.z); // sinks into nothing in daylight
     for (let j = 0; j < BZ; j++) { const d = 2.4 + Math.pow(j / (BZ - 1), 1.7) * 80, w = 1.3 + d * 0.3; for (let i = 0; i < BX; i++) { at((i / (BX - 1) * 2 - 1) * w, d, _b); P.setXYZ(j * BX + i, _b.x - pos.x, floor(_b.x, _b.z, pos.y + Math.max(0, slope) * d + 1) + 0.05 - pos.y, _b.z - pos.z); } } P.needsUpdate = true;
@@ -293,7 +155,7 @@
     turn += (steer * 9 - turn) * ease(dt || 1, 20); M.sw.rotation.z = -turn; M.wheels.forEach((w) => { w.pivot.rotation.y = w.front ? steer : 0; w.hub.rotation.x = hub % (2 * PI); });
     doorA += (doorTo - doorA) * ease(dt || 1, 5.5); if (doorTo === 0 && doorA > 0 && doorA < 0.04) { doorA = 0; if (dt) G.audio.clunk(); } M.door.rotation.y = -doorA * 1.12;
     const kmh = Math.hypot(vel.x, vel.z) * 3.6, dial = (n, v, m) => { n.rotation.z = (225 - 270 * clamp(v / m, 0, 1)) * PI / 180; }; dial(M.nV, kmh, 220); dial(M.nR, mode === 'drive' ? rpm / 1000 : 0, 7);
-    M.man.head.visible = !(first && mode === 'drive'); M.glass.opacity = first && mode === 'drive' ? 0.1 : 0.62; if (M.man.root.visible) drawDriver(dt);
+    M.man.head.visible = !(first && mode === 'drive'); M.glass.opacity = first && mode === 'drive' ? 0.03 : 0.4; if (M.man.root.visible) drawDriver(dt);
   }
   // smoke from sliding tyres, dust off the grass and gravel
   function dirt(dt) {
@@ -326,7 +188,7 @@
     get on() { return mode !== ''; }, get driving() { return mode === 'drive'; }, get fp() { return mode === 'drive' && first; }, get near() { return near; }, pos, ground, get yaw() { return yaw; }, get speed() { return Math.hypot(vel.x, vel.z); }, get gear() { return gear; }, get slip() { return slip; }, get model() { return M; },
     // called by the house once it stands. at: x, z and turn in the house's coordinates
     home(h, at_, env) {
-      house = h; world = h.world; M = laguna(env); world.scene.add(M.car); _a.set(at_[0], 0, at_[1]).applyMatrix4(h.root.matrixWorld); spot = { x: _a.x, z: _a.z, yaw: G.DEVHOUSE.ry + at_[2] };
+      house = h; world = h.world; M = G.Laguna.build(env); world.scene.add(M.car); _a.set(at_[0], 0, at_[1]).applyMatrix4(h.root.matrixWorld); spot = { x: _a.x, z: _a.z, yaw: G.DEVHOUSE.ry + at_[2] };
       const dir = new V3(Math.sin(G.DEVHOUSE.ry), 0, Math.cos(G.DEVHOUSE.ry)); makeLane(h.gate || h.root.position.clone().addScaledVector(dir, 26), dir); makeLights(); C.reset();
     },
     // back in its place in front of the house
