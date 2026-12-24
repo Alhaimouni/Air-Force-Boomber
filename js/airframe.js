@@ -7,14 +7,15 @@
 
   function std(color, metal, rough, o) { return new T.MeshStandardMaterial(Object.assign({ color, metalness: metal, roughness: rough, side: T.DoubleSide }, o)); }
   const M = K.M = {
-    dark: std(0x1b1d20, 0.5, 0.55), tire: std(0x141414, 0.0, 0.92), strut: std(0xb8bcc2, 0.85, 0.28), white: std(0xe9ecee, 0.15, 0.4), red: std(0xb02a25, 0.2, 0.5),
+    dark: std(0x1b1d20, 0.5, 0.55), tire: std(0x202021, 0.0, 0.88), strut: std(0xb8bcc2, 0.85, 0.28), white: std(0xe9ecee, 0.15, 0.4), red: std(0xb02a25, 0.2, 0.5),
     window: new T.MeshStandardMaterial({ color: 0x0a0d11, metalness: 0.9, roughness: 0.05, side: T.DoubleSide }), strutW: std(0xd9dcdf, 0.2, 0.42), hub: std(0xc9cdd1, 0.35, 0.4), spoke: std(0x8d9196, 0.5, 0.5),
-    duct: std(0x70757a, 0.1, 0.6), hole: std(0x050607, 0, 1), nozzle: std(0x59524b, 0.85, 0.42), burn: std(0x2a2520, 0.35, 0.85), cabin: std(0x15171a, 0.1, 0.85), lip: std(0xc6cbd0, 0.95, 0.22), bay: std(0x9fa39c, 0.1, 0.8), blade: std(0x2f3338, 0.8, 0.35), seal: std(0x3a3f45, 0.3, 0.6)
+    duct: std(0x70757a, 0.1, 0.6), hole: std(0x050607, 0, 1), nozzle: std(0x8a8580, 0.8, 0.42), burn: std(0x5a5046, 0.25, 0.8), cabin: std(0x15171a, 0.1, 0.85), lip: std(0xc6cbd0, 0.95, 0.22), bay: std(0x9fa39c, 0.1, 0.8), blade: std(0x2f3338, 0.8, 0.35), seal: std(0x3a3f45, 0.3, 0.6)
   };
   Object.keys(M).forEach((k) => { M[k].userData.noPaint = true; });
   K.std = std;
   // painted skin: mostly a dielectric coat, so it takes the colour of the light and only shines at an angle
   K.paint = (color, rough) => std(color, 0.12, rough || 0.5);
+  K.radome = (color, rough) => { const m = K.paint(color, rough); m.userData.own = true; return m; }; // keeps its own colour under the factory scheme
 
   // ---------- small parts
   const at = K.at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
@@ -115,15 +116,16 @@
     for (let i = 1; i <= nI; i++) { const z = z0 + w + (o.depth - w) * i / nI, q = sec(D, z), k = w + (o.taper || 0.12) * q[1] * i / nI; inn.push(sh(q, k, z)); }
     const inner = skin(inn, o.inner || M.duct, { dense: true, seg: o.seg, rake: o.rake, open: 'fa' }); g.add(inner);
     const e = inn[inn.length - 1], face = skin([[e[0] - 0.02].concat(e.slice(1)), e], o.fan ? fanMat() : M.hole, { dense: true, unit: false, seg: o.seg }); if (!o.fan) g.add(face);
-    else { const f = new T.Mesh(new T.CircleGeometry(e[1] * 1.01, 40), fanMat()); f.rotation.y = Math.PI; f.position.set(e[7], (e[2] + e[3]) / 2, e[0] - 0.02); g.add(f); const sp = fus([[-0.42, 0], [-0.3, 0.12], [0, 0.26]].map((q) => [q[0] * e[1], q[1] * e[1]]), 1, 1, M.blade, 16); sp.position.copy(f.position); g.add(sp); }
+    else { const f = new T.Mesh(new T.CircleGeometry(e[1] * 1.01, 40), fanMat()); f.rotation.y = Math.PI; f.position.set(e[7], (e[2] + e[3]) / 2, e[0] - 0.02); g.add(f); const sp = fus([[-0.42, 0], [-0.3, 0.12], [0, 0.26]].map((q) => [q[0] * e[1], q[1] * e[1]]), 1, 1, M.blade, 16); sp.position.copy(f.position); g.add(sp);
+      if (K.full) { const p = [], q = [], ix = [], R = e[1], N = 26; for (let i = 0; i <= N; i++) { const t = i / N, a = t * 5.6, r = (0.02 + t * 0.19) * R, z = (r < 0.12 * R ? -0.42 + r / R : -0.3 + (r / R - 0.12) * 2.14) * R - 0.012; [0, 1].forEach((k) => { const w = r + (k ? 0.035 * R * (0.4 + t) : 0); p.push(Math.cos(a) * w, Math.sin(a) * w, z + (k ? 0.03 * R * (0.4 + t) : 0) - 0.006 * R); q.push(k, t); }); if (i < N) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const sw = new T.Mesh(quads(p, q, ix, 'u'), M.white); sw.position.copy(f.position); g.add(sw); } } // the white swirl that shows a turning engine
     g.userData.out = out; return g;
   };
   let fanM = null;
   function fanMat() {
     if (fanM) return fanM; const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#050607'; x.fillRect(0, 0, 512, 512); x.translate(256, 256);
-    for (let i = 0; i < 30; i++) { x.save(); x.rotate(i / 30 * Math.PI * 2); const g = x.createLinearGradient(-20, 0, 34, 0); g.addColorStop(0, '#0c0e10'); g.addColorStop(0.5, '#6a727b'); g.addColorStop(1, '#23282d'); x.fillStyle = g; x.beginPath(); x.moveTo(-6, -58); x.quadraticCurveTo(-34, -150, -8, -254); x.lineTo(34, -250); x.quadraticCurveTo(2, -150, 10, -58); x.closePath(); x.fill(); x.restore(); }
-    const g = x.createRadialGradient(0, 0, 10, 0, 0, 256); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.75, 'rgba(0,0,0,0.1)'); g.addColorStop(1, 'rgba(0,0,0,0.75)'); x.fillStyle = g; x.fillRect(-256, -256, 512, 512);
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; fanM = std(0xffffff, 0.5, 0.45, { map: t }); fanM.userData.noPaint = true; return fanM;
+    for (let i = 0; i < 30; i++) { x.save(); x.rotate(i / 30 * Math.PI * 2); const g = x.createLinearGradient(-20, 0, 34, 0); g.addColorStop(0, '#14171a'); g.addColorStop(0.35, '#a9b0b7'); g.addColorStop(0.7, '#7d858d'); g.addColorStop(1, '#2b3036'); x.fillStyle = g; x.beginPath(); x.moveTo(-6, -58); x.quadraticCurveTo(-34, -150, -8, -254); x.lineTo(34, -250); x.quadraticCurveTo(2, -150, 10, -58); x.closePath(); x.fill(); x.restore(); }
+    const g = x.createRadialGradient(0, 0, 10, 0, 0, 256); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.85, 'rgba(0,0,0,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); x.fillStyle = g; x.fillRect(-256, -256, 512, 512);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; fanM = std(0xffffff, 0.25, 0.5, { map: t }); fanM.userData.noPaint = true; return fanM;
   }
 
   // ---------- wings and fins with a real aerofoil section
@@ -188,6 +190,8 @@
     o = o || {}; const H = thick(pts, 1 - zi, zi, t);
     const tip = pts.reduce((a, p) => (Math.abs(p[1 - zi]) > Math.abs(a[1 - zi]) ? p : a), pts[0]);
     if (zi && !m.userData.tipAt) { const g0 = new T.Group(); place(g0); g0.updateMatrix(); const q = span(pts, 0, 1, Math.abs(tip[0]) * 0.999); m.userData.tipAt = new V3(tip[0], 0, q ? q[0] + (q[1] - q[0]) * 0.35 : tip[1]).applyMatrix4(g0.matrix); m.userData.tipAft = new V3(tip[0], 0, q ? q[1] : tip[1]).applyMatrix4(g0.matrix); }
+    if (K.full && K.wicks) { // static dischargers on the fixed part of the trailing edge, next to the tip
+      const S = tip[1 - zi]; [0.985, 0.968].forEach((f) => { const q = span(pts, 1 - zi, zi, S * f); if (!q) return; const g = new T.Group(), a = zi ? new V3(S * f, 0, q[1] - 0.02) : new V3(0, S * f, q[1] - 0.02); g.add(limb(a, a.clone().add(new V3(0, 0, 0.16 * K.wicks)), 0.006 * K.wicks, M.dark, 0.003 * K.wicks, 5)); place(g); if (mirror) both(m, g); else m.add(g); }); }
     if (!K.full || !defs || !defs.length) { const w = new T.Mesh(foil(pts, pts, zi, t), mat); place(w); if (mirror) both(m, w); else m.add(w); return; }
     const cut = cutOutline(pts, defs, zi), mainG = foil(cut.out, pts, zi, t, 0, true);
     const parts = cut.panels.map((p) => {
@@ -221,18 +225,18 @@
 
   // ---------- engines
   // variable exhaust nozzles built from overlapping petals: they close down at military power and open again in afterburner
-  function petals(r1, r2, len, n) {
+  function petals(r1, r2, len, n, saw) { // saw: how far the petals run out to a point
     const pos = [], uv = [], idx = [], prof = [[0, r1], [len * 0.28, r1 * 1.0], [len * 0.62, r1 * 0.96 + r2 * 0.02], [len, r2]], C = n * 4;
-    prof.forEach((p, i) => { for (let k = 0; k <= C; k++) { const q = k % 4, a = (Math.floor(k / 4) + [0, 0.8, 0.86, 0.94][q]) / n * Math.PI * 2, d = i === 0 ? 0 : (q >= 2 ? 0.035 * r1 : 0); pos.push(Math.cos(a) * (p[1] - d), Math.sin(a) * (p[1] - d), p[0]); uv.push(a * p[1], p[0]); } });
+    prof.forEach((p, i) => { for (let k = 0; k <= C; k++) { const q = k % 4, a = (Math.floor(k / 4) + (saw ? [0, 0.46, 0.92, 0.96] : [0, 0.8, 0.86, 0.94])[q]) / n * Math.PI * 2, d = i === 0 ? 0 : (q >= (saw ? 3 : 2) ? 0.035 * r1 : 0); pos.push(Math.cos(a) * (p[1] - d), Math.sin(a) * (p[1] - d), p[0] + (saw && i === 3 && q === 1 ? saw : 0)); uv.push(a * p[1], p[0]); } });
     for (let i = 0; i < prof.length - 1; i++) for (let k = 0; k < C; k++) { const a = i * (C + 1) + k, b = a + 1, c = a + C + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     return quads(pos, uv, idx, 'm');
   }
-  K.nozzle = function (m, r1, r2, len, x, y, z, twin) {
-    const ud = m.userData; if (!ud.abMat) { ud.abMat = new T.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.9, metalness: 0.2, emissive: 0xff7a30, emissiveIntensity: 0, side: T.DoubleSide }); ud.abMat.userData.noPaint = true; }
+  K.nozzle = function (m, r1, r2, len, x, y, z, twin, saw) {
+    const ud = m.userData; ud.soot = r1; if (!ud.abMat) { ud.abMat = new T.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.9, metalness: 0.2, emissive: 0xff7a30, emissiveIntensity: 0, side: T.DoubleSide }); ud.abMat.userData.noPaint = true; }
     (twin ? [1, -1] : [1]).forEach((sd) => {
       const nz = new T.Group(); nz.position.set(x * sd, y, z);
       if (!K.full) { nz.add(K.cyl(r1, r2, len, M.nozzle, true)); const c = new T.Mesh(new T.CircleGeometry(r1 * 0.95, 14), M.hole); c.position.z = -len * 0.2; nz.add(c); m.add(nz); return; }
-      const g = petals(r1, r2, len, 15); g.translate(0, 0, -len / 2); nz.add(new T.Mesh(g, M.nozzle));
+      const g = petals(r1, r2, len, 15, saw); g.translate(0, 0, -len / 2); nz.add(new T.Mesh(g, M.nozzle));
       nz.add(at(fus([[-len * 0.9, r1 * 0.9], [-len * 0.15, r2 * 0.72], [len * 0.12, r2 * 0.74], [len / 2 - 0.01, r2 * 0.97]], 1, 1, M.burn, 30), 0, 0, 0));
       const f = new T.Mesh(new T.CircleGeometry(r1 * 0.92, 28), ud.abMat); f.position.z = -len * 0.88; nz.add(f);
       nz.add(at(fus([[-len * 0.88, r1 * 0.34], [-len * 0.6, r1 * 0.26], [-len * 0.4, 0]], 1, 1, M.burn, 14), 0, 0, 0));
@@ -305,18 +309,25 @@
   K.over = (m, x, z, skip) => { const p = probe(m, x, 90, z, 0, -1, 0, skip); return p ? p.y : null; };
   K.behind = (m, x, y) => { const p = probe(m, x, y, 90, 0, 0, -1); return p ? p.z : null; };
 
+  // many heights on one finished model: its triangles laid out once, then each look-up is a quick scan. under/over as above
+  K.heights = function (m) {
+    const L = [], v = new V3(); m.updateMatrixWorld(true); m.traverse((o) => { if (!o.isMesh || !o.visible || o.material.transparent || o.material.blending === T.AdditiveBlending) return; const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count, W = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); W[i * 3] = v.x; W[i * 3 + 1] = v.y; W[i * 3 + 2] = v.z; } for (let i = 0; i < n; i++) { const k = (I ? I.getX(i) : i) * 3; L.push(W[k], W[k + 1], W[k + 2]); } });
+    const A = new Float32Array(L), at = (x, z, s) => { let y = null; for (let i = 0; i < A.length; i += 9) { const ax = A[i] - x, bx = A[i + 3] - x, cx = A[i + 6] - x; if ((ax > 0 && bx > 0 && cx > 0) || (ax < 0 && bx < 0 && cx < 0)) continue; const az = A[i + 2] - z, bz = A[i + 5] - z, cz = A[i + 8] - z; if ((az > 0 && bz > 0 && cz > 0) || (az < 0 && bz < 0 && cz < 0)) continue; const u = bx * cz - cx * bz, w = cx * az - ax * cz, t = ax * bz - bx * az, d = u + w + t; if (!d || (d > 0 ? u < 0 || w < 0 || t < 0 : u > 0 || w > 0 || t > 0)) continue; const h = (A[i + 1] * u + A[i + 4] * w + A[i + 7] * t) / d; if (y === null || h * s > y * s) y = h; } return y; };
+    return { under: (x, z) => at(x, z, -1), over: (x, z) => at(x, z, 1) };
+  };
+
   // ---------- landing gear: legs that swing into their bays behind doors, sprung oleo struts, spinning wheels
   // o: { nz, mz: nose/main z, tr: main track, rx: main leg root x (if the leg splays), r: main wheel radius, nr, twin, ntwin, bogie, nose/main: fold, noseXs, mainZs }
   K.gear = function (model, s, o) {
-    const g = new T.Group(), ud = model.userData; model.updateMatrixWorld(true);
+    const g = new T.Group(), ud = model.userData, HT = K.heights(model);
     const roots = [], nr = o.nr || o.r * 0.75;
     (o.noseXs || [0]).forEach((nx, i) => roots.push({ x: nx, rx: nx, z: o.nz, r: nr, dbl: o.ntwin != null ? o.ntwin : o.twin, nose: true, phase: -0.06 + i * 0.03 }));
     (o.mainZs || [0]).forEach((dz, i) => [1, -1].forEach((sd) => roots.push({ x: sd * o.tr, rx: sd * (o.rx || o.tr), z: o.mz + dz, r: o.r, dbl: o.twin, nose: false, phase: (sd < 0 ? 0.01 : 0) + (i % 3) * 0.02 })));
-    roots.forEach((q, i) => { const p = roots[i - 1]; if (p && !q.nose && p.z === q.z && p.rx === -q.rx) { q.y = p.y; q.hd = p.hd; if (p.bx) { q.bx = [p.bx[1], p.bx[0]]; q.bz = p.bz; } return; } const y = K.under(model, q.rx, q.z); if (y == null) console.error('gear: nothing above the leg', s.id, q.rx, q.z); q.y = y == null ? -0.5 : y; const o2 = K.over(model, q.rx, q.z); q.hd = Math.min(q.r * 0.5, Math.max(0.02, ((o2 == null ? q.y : o2) - q.y) * 0.8));
+    roots.forEach((q, i) => { const p = roots[i - 1]; if (p && !q.nose && p.z === q.z && p.rx === -q.rx) { q.y = p.y; q.hd = p.hd; if (p.bx) { q.bx = [p.bx[1], p.bx[0]]; q.bz = p.bz; } return; } const y = HT.under(q.rx, q.z); if (y == null) console.error('gear: nothing above the leg', s.id, q.rx, q.z); q.y = y == null ? -0.5 : y; const o2 = HT.over(q.rx, q.z); q.hd = Math.min(q.r * 0.5, Math.max(0.02, ((o2 == null ? q.y : o2) - q.y) * 0.8));
       if (!K.full) return;
       // how far the skin stays level round the leg: the bay may reach only that far
-      const reach = (dx, dz, max) => { let k = 0.05; for (let t = 0.05; t <= max; t += 0.05) { const u = K.under(model, q.rx + dx * t, q.z + dz * t); if (u == null || Math.abs(u - q.y) > 0.05) break; k = t; } return k; }; q.bx = [reach(-1, 0, q.r * 1.6), reach(1, 0, q.r * 1.6)]; q.bz = [reach(0, -1, q.r * 1.8), reach(0, 1, q.r * 1.8)]; });
-    const U = (x, z, d) => { const y = K.under(model, x, z); return y == null ? d : y; }, doorsAt = roots.map((q) => { const L = s.gearH + q.y - q.r, fold = q.nose ? (o.nose || 'fwd') : (o.main || 'fwd'), dw = q.r * (q.dbl ? 1.0 : 0.62), dl = Math.min((L + q.r) * 1.0, q.nose ? 99 : 9), zc = q.z + (fold === 'aft' ? 1 : -1) * dl * 0.42; q.fold = fold; q.L = L; q.dw = dw; q.dl = dl; q.zc = zc; return !K.full || (fold === 'in' && !q.nose) ? [] : [1, -1].map((sd) => { const x = q.rx + sd * dw, a = U(x, zc - dl / 2, null), b = U(x, zc + dl / 2, null); return { sd, a: a == null ? (b == null ? q.y : b) : a, b: b == null ? (a == null ? q.y : a) : b }; }); });
+      const reach = (dx, dz, max) => { let k = 0.05; for (let t = 0.05; t <= max; t += 0.05) { const u = HT.under(q.rx + dx * t, q.z + dz * t); if (u == null || Math.abs(u - q.y) > 0.05) break; k = t; } return k; }; q.bx = [reach(-1, 0, q.r * 1.6), reach(1, 0, q.r * 1.6)]; q.bz = [reach(0, -1, q.r * 1.8), reach(0, 1, q.r * 1.8)]; });
+    const U = (x, z, d) => { const y = HT.under(x, z); return y == null ? d : y; }, doorsAt = roots.map((q) => { const L = s.gearH + q.y - q.r, fold = q.nose ? (o.nose || 'fwd') : (o.main || 'fwd'), dw = q.r * (q.dbl ? 1.0 : 0.62), dl = Math.min((L + q.r) * 1.0, q.nose ? 99 : 9), zc = q.z + (fold === 'aft' ? 1 : -1) * dl * 0.42; q.fold = fold; q.L = L; q.dw = dw; q.dl = dl; q.zc = zc; return !K.full || (fold === 'in' && !q.nose) ? [] : [1, -1].map((sd) => { const x = q.rx + sd * dw, a = U(x, zc - dl / 2, null), b = U(x, zc + dl / 2, null); return { sd, a: a == null ? (b == null ? q.y : b) : a, b: b == null ? (a == null ? q.y : a) : b }; }); });
     model.add(g); ud.gear = g;
     if (!K.full) {
       roots.forEach((q) => { g.add(limb(new V3(q.rx, q.y + 0.1, q.z), new V3(q.x, -s.gearH + q.r, q.z), q.r * 0.16, M.strut)); const wg = new T.CylinderGeometry(q.r, q.r, q.r * 0.55, 14); wg.rotateZ(Math.PI / 2); (q.dbl ? [-q.r * 0.45, q.r * 0.45] : [0]).forEach((k) => (o.bogie && !q.nose ? [-q.r * 1.1, q.r * 1.1] : [0]).forEach((bz) => g.add(at(new T.Mesh(wg, M.tire), q.x + k, -s.gearH + q.r, q.z + bz)))); });
@@ -381,6 +392,10 @@
     else if (kind === 'raf') { disc(110, '#2c4a7d'); disc(52, '#b2363c'); }
     else if (kind === 'plaaf') { x.fillStyle = '#b01f24'; x.fillRect(8, 104, 240, 52); x.fillStyle = '#d9b03a'; x.fillRect(8, 122, 240, 16); x.fillStyle = '#d9b03a'; star(128, 134, 88); x.fillStyle = '#b01f24'; star(128, 133, 74); }
     else if (kind === 'warn') { x.strokeStyle = col || '#7a2a24'; x.lineWidth = 12; x.strokeRect(20, 20, 216, 216); x.fillStyle = col || '#7a2a24'; x.beginPath(); x.moveTo(128, 210); x.lineTo(56, 70); x.lineTo(200, 70); x.closePath(); x.fill(); }
+    else if (kind === 'eject') { x.fillStyle = '#c9c4ba'; x.beginPath(); x.moveTo(128, 246); x.lineTo(10, 20); x.lineTo(246, 20); x.closePath(); x.fill(); x.fillStyle = '#b3261f'; x.beginPath(); x.moveTo(128, 220); x.lineTo(34, 34); x.lineTo(222, 34); x.closePath(); x.fill(); x.fillStyle = '#f1efe9'; x.font = 'bold 40px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('DANGER', 128, 84, 140); x.font = 'bold 24px Arial, sans-serif'; x.fillText('EJECTION', 128, 114, 104); x.fillText('SEAT', 128, 140, 70); }
+    else if (kind === 'shark') { // gums, teeth and eye of the 23rd Fighter Group, nose to the left
+      x.beginPath(); x.moveTo(4, 118); x.bezierCurveTo(70, 104, 160, 112, 250, 46); x.bezierCurveTo(236, 120, 180, 214, 6, 206); x.closePath(); x.fillStyle = '#17191b'; x.fill(); x.save(); x.clip(); x.fillStyle = '#a3201d'; x.beginPath(); x.moveTo(-6, 132); x.bezierCurveTo(70, 118, 160, 126, 236, 70); x.bezierCurveTo(222, 126, 170, 200, -6, 194); x.fill(); x.fillStyle = '#efece4'; for (let i = 0; i < 9; i++) { const u = i / 9, px = u * 224, yt = 128 - 20 * u * u - 34 * u * u * u, w = 25 - i * 0.8; x.beginPath(); x.moveTo(px, yt - 4); x.lineTo(px + w, yt - 4 - u * 9); x.lineTo(px + w * 0.4, yt + 36 - u * 12); x.fill(); const yb = 198 - 4 * u - 66 * u * u * u; x.beginPath(); x.moveTo(px, yb + 4); x.lineTo(px + w, yb + 2 - u * 22); x.lineTo(px + w * 0.5, yb - 30 + u * 6); x.fill(); } x.restore();
+      x.fillStyle = '#efece4'; x.beginPath(); x.ellipse(150, 62, 26, 17, -0.25, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = '#17191b'; x.stroke(); x.fillStyle = '#17191b'; x.beginPath(); x.arc(144, 62, 9, 0, 7); x.fill(); }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const mt = new T.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.55, metalness: 0.05, side: T.DoubleSide }); mt.userData.noPaint = true; mt.userData.decal = true; decalC.set(key, mt); return mt;
   };
   // on a wing (zi 1) or fin (zi 0): centred at span s, chord z, size w (span) x h (chord); face +1 top/outboard, -1 underside
