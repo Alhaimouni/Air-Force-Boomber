@@ -173,11 +173,12 @@
       return; }
     const blade = (z, h, c, up) => { const y = up ? K.over(m, 0, z, cv) : K.under(m, 0, z); if (y == null) return; const f = K.fin([[0, -0.06], [c * 0.55, h], [c, h], [c * 1.05, -0.06]], c * 0.12, M.seal); f.position.set(0, y, z); if (!up) f.scale.y = -1; m.add(f); };
     if (!big) { // fighters: pilot and seat, blade antennas, bombs on wing pylons
-      const e = spec.cam.cockpit, core = ud.core || m, hp = (o, x, y, z) => { o.userData.fpHide = true; o.position.set(e[0] + (x || 0), e[1] + (y || 0), e[2] + (z || 0)); core.add(o); return o; }, wrap = (o) => { const g = new T.Group(); g.add(o); return g; };
+      const e = spec.cam.cockpit, core = ud.core || m, hp = (o, x, y, z) => { o.userData.fpHide = true; o.position.set(e[0] + (x || 0), e[1] + (y || 0), e[2] + (z || 0)); (body ? body : core).add(o); return o; }, wrap = (o) => { const g = new T.Group(); g.add(o); return g; };
+      let body = ud.driver = new T.Group(); body.userData.fpHide = true; core.add(body); // the one in the seat, kept apart so that the seat can be empty
       const helm = std(0xc9ccd0, 0.05, 0.35), suit = std(0x4c553d, 0, 0.95), vis = new T.MeshStandardMaterial({ color: 0x14100a, metalness: 0.85, roughness: 0.08 }); vis.userData.noPaint = true;
       const h = blob(0.13, 0.145, 0.155, helm); hp(h, 0, -0.03, 0.12); const v = new T.Mesh(new T.SphereGeometry(0.136, 20, 12, 0, 6.2832, 0.95, 0.85), vis); v.scale.set(1, 1.05, 1.16); hp(v, 0, -0.03, 0.112);
       hp(blob(0.05, 0.06, 0.07, M.dark), 0, -0.115, 0.0); hp(wrap(limb(new V3(0, 0, 0), new V3(0.08, -0.26, 0.06), 0.018, M.dark)), 0.01, -0.14, -0.03); hp(blob(0.2, 0.26, 0.15, suit), 0, -0.42, 0.16); hp(blob(0.24, 0.09, 0.11, suit), 0, -0.27, 0.17); [-1, 1].forEach((sd) => { hp(wrap(limb(new V3(sd * 0.2, -0.27, 0.15), new V3(sd * 0.27, -0.5, -0.02), 0.055, suit))); hp(wrap(limb(new V3(sd * 0.27, -0.5, -0.02), new V3(sd * 0.2, -0.52, -0.28), 0.045, suit))); });
-      hp(box(0.4, 0.72, 0.1, M.seal), 0, -0.26, 0.37); hp(box(0.28, 0.24, 0.13, M.dark), 0, 0.05, 0.36); hp(box(0.03, 0.8, 0.05, M.strut), -0.17, -0.22, 0.44); hp(box(0.03, 0.8, 0.05, M.strut), 0.17, -0.22, 0.44); hp(blob(0.36, 0.16, 0.42, M.cabin), 0, -0.4, -0.8);
+      body = null; hp(box(0.4, 0.72, 0.1, M.seal), 0, -0.26, 0.37); hp(box(0.28, 0.24, 0.13, M.dark), 0, 0.05, 0.36); hp(box(0.03, 0.8, 0.05, M.strut), -0.17, -0.22, 0.44); hp(box(0.03, 0.8, 0.05, M.strut), 0.17, -0.22, 0.44); hp(blob(0.36, 0.16, 0.42, M.cabin), 0, -0.4, -0.8);
       if (spec.id !== 'f35') { hp(box(0.14, 0.09, 0.1, M.dark), 0, -0.24, -0.66); const cg = new T.Mesh(new T.PlaneGeometry(0.17, 0.19), K.glass); hp(cg, 0, -0.12, -0.68).rotation.x = -0.4; }
       blade(big ? 0 : 0.4, 0.26, 0.36, true); blade(-spec.length * 0.06, 0.2, 0.3, false);
       const first = spec.weapons[0], py = info && info.pylons;
@@ -290,7 +291,7 @@
     (ud.legs || []).forEach((l) => { l.wheels.forEach((w) => F(w, [])); F(l.low, l.wheels); F(l.steer, [l.low]); }); (ud.stores || []).forEach((b) => F(b, [])); (ud.nozzles || []).forEach((n) => F(n, []));
     if (P) { const mv = [P.stick, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); } mv.forEach((o) => F(o, [P.wheel])); F(ud.cockpit, mv); }
     if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
-    if (ud.fp) F(ud.fp, []); if (ud.core) F(ud.core, []);
+    if (ud.fp) F(ud.fp, []); if (ud.core) { [ud.lid, ud.driver].forEach((o) => { if (o) F(o, []); }); F(ud.core, [ud.lid, ud.driver]); }
     F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], (ud.surf || []).map((q) => q.pivot)));
   }
   G.buildAircraft = function (spec, opt) {
@@ -299,7 +300,8 @@
     K.full = !opt.noCockpit || !!opt.detail;
     K.glass = glassMat(pt.glass && pt.glass !== 'def' && G.GLASSES.some((q) => q[0] === pt.glass) ? pt.glass : defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
-    const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
+    K.id = spec.id; const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
+    { const h = ud.core && ud.core.children.find((o) => o.userData.loft); if (h) ud.hull = h.userData.loft.rows; }
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
     if (ud.tipAft) ud.tips = [1, -1].map((sd) => [ud.tipAft.x * sd, ud.tipAft.y, ud.tipAft.z]); else ud.tips = [];
     if (!ud.gear) decorate(m, spec, opt, info); else { decorate(m, spec, opt, info); m.add(ud.gear); const paintDoor = new Map(); ud.gear.traverse((o) => { if (o.isMesh && !o.material.userData.noPaint) { if (!paintDoor.has(o.material)) { const q = o.material.clone(); q.userData = { noPaint: true }; if (!spec.civil) q.color.copy(ud.baseColor); paintDoor.set(o.material, q); } o.material = paintDoor.get(o.material); } }); }
