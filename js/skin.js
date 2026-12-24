@@ -86,11 +86,16 @@
           vec4 nB = texture2D(tNz, ${o.flat ? 'vec2(vSkn.x * 0.9, vSkn.z * 0.06)' : 'vec2(atan(vSkn.y - uEx[0].y, abs(vSkn.x) - uEx[0].x) * 1.7, vSkn.z * 0.09)'}), nA = texture2D(tNz, vSkn.zx * 0.31);
           diffuseColor.rgb = mix(mix(vec3(0.22, 0.20, 0.185), vec3(0.40, 0.40, 0.41), nB.r), mix(vec3(0.27, 0.20, 0.14), vec3(0.19, 0.21, 0.28), nA.g), smoothstep(0.35, 0.75, nB.b) * ${o.flat ? '0.25' : '0.7'}); kRough = (nB.g - 0.5) * 0.3;` : ''))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + kRough, 0.05, 1.0);')
-        // the picture of the sky goes on below the horizon as bright haze; what is really down there is land, darker and warmer. So bellies get their own shade
+        // the picture of the sky is dark below the horizon; what is really down there is sunlit land. Bellies and leaning fins get the light it throws back
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-          { float kA = 1.0 - vSkn.w; vec3 kU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), kR = reflect(-normalize(vViewPosition), normal);
-            reflectedLight.indirectDiffuse *= kA * mix(vec3(1.0), vec3(0.50, 0.45, 0.38), 0.5 - 0.5 * dot(normal, kU));
-            reflectedLight.indirectSpecular *= kA * kA * mix(vec3(1.0), vec3(0.42, 0.38, 0.32), smoothstep(0.06, -0.2, dot(kR, kU)));
+          { float kA = 1.0 - vSkn.w; vec3 kL = vec3(0.0);
+            #if NUM_DIR_LIGHTS > 0
+              vec3 kU = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), kR = reflect(-normalize(vViewPosition), normal);
+              kL = vec3(0.46, 0.43, 0.37) * directionalLights[0].color * max(0.0, dot(directionalLights[0].direction, kU));
+              reflectedLight.indirectDiffuse += kL * (0.5 - 0.5 * dot(normal, kU)) * BRDF_Lambert(material.diffuseColor);
+              reflectedLight.indirectSpecular += kL * RECIPROCAL_PI * smoothstep(0.15, -0.35, dot(kR, kU)) * material.specularColor;
+            #endif
+            reflectedLight.indirectDiffuse *= kA; reflectedLight.indirectSpecular *= kA * kA;
             reflectedLight.directSpecular *= smoothstep(0.0, 0.45, kA); }`);
     };
     const key = ['coat', o.kind, o.metric ? 1 : 0, o.flat ? 1 : 0, s ? s.how : '', soot].join('|'); mat.customProgramCacheKey = () => key; return mat;
