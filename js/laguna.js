@@ -267,7 +267,9 @@
     // the driver: the same person who walks about, holding the wheel wherever it has turned to
     const man = G.Person('pilot'); man.root.visible = false; man.root.position.set(...SEAT); bodyG.add(man.root);
     const FD = new V3(0.12, -0.42, 0.9).normalize(), hg = G.AF.handGeo({ r: 0.015, civ: 1 }, FD.toArray()), hm = mk({ roughness: 0.6 }), W = G.AF.handWrist(0.015), wrist = new V3(...W).addScaledVector(FD, 0.03);
-    const grips = [1, -1].map((s) => { const q = new T.Group(), m = new T.Mesh(hg, hm); m.scale.x = -s; q.add(m); q.visible = false; col.add(q); return { s, q, wrist: wrist.clone().setX(-s * wrist.x) }; }); // closed hands on the rim, shown in place of the open ones
+    const cuffP = new Parts(), cq = new T.Quaternion().setFromUnitVectors(new V3(0, 1, 0), FD), cAt = (d) => new T.Matrix4().compose(new V3(...W).addScaledVector(FD, d), cq, new V3(1, 1, 1)); // the pilot's long sleeve, from the wrist to where the arm behind takes over
+    cuffP.add(new T.CylinderGeometry(0.046, 0.039, 0.13, 28, 1, true), cAt(0.085), 0x4f5b33); cuffP.add(new T.TorusGeometry(0.038, 0.0035, 8, 28), cAt(0.022).multiply(new T.Matrix4().makeRotationX(PI / 2)), 0x465029); const cuff = cuffP.mesh(mat.soft).geometry, cloth = mat.soft;
+    const grips = [1, -1].map((s) => { const q = new T.Group(), m = new T.Mesh(hg, hm); m.scale.x = -s; m.add(new T.Mesh(cuff, cloth)); q.add(m); q.visible = false; col.add(q); return { s, q, wrist: wrist.clone().setX(-s * wrist.x) }; }); // closed hands on the rim, shown in place of the open ones
     return { car, body: bodyG, door, wheels, sw, nV, nR, man, grips, front: mesh.front, rear: mesh.rear, glass: mat.glass, panes: [mesh.glass, mesh.dGlass] };
   }
   G.Laguna = { build, WHEELS: [[0.742, AX[0]], [-0.742, AX[0]], [0.735, AX[1]], [-0.735, AX[1]]], WR, SEAT, HINGE, HUB, TILT };
