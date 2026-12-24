@@ -75,6 +75,7 @@
       for (let j = 0; j < 2 * W - 1; j++) { const a = o0 + 1 + j, b = a + 1; if (cp[1]) I.push(o0, b, a); else I.push(o0, a, b); } });
     const G2 = new T.BufferGeometry(); G2.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G2.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); G2.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); G2.setIndex(I); G2.userData.k = o.unit ? 'u' : 'm'; return G2;
   }
+  K.loft = { sec, ringPt, dense }; // for the cabins and doors (js/board.js)
   const skin = K.skin = (rows, mat, o) => { o = o || {}; const D = o.dense ? rows : dense(rows, o), ms = new T.Mesh(skinGeo(D, Object.assign({}, o, { dense: true })), mat); ms.userData.loft = { rows: D, o }; return ms; };
   // the part of a lofted body ahead of (side -1) or behind (side 1) a plane, closed at the cut
   K.clip = function (ms, z, side) {
@@ -269,14 +270,28 @@
 
   // ---------- canopy: a glass blister with its metal frame, over a dark cabin
   // rows: [z, halfWidth, top, sill]; frames: z positions of the hoops
+  // how each canopy opens. from/to: the part that moves (left out: from the front, to the end); hinge: 'aft' the front rises, 'fore' the back
+  // rises, 'side' it swings over to the right, 'slide' it runs back over the spine
+  const LID = { f16: { to: -2.95, hinge: 'aft' }, f22: { hinge: 'aft' }, f35: { hinge: 'fore' }, su27: { from: -6.75, hinge: 'aft' }, su57: { from: -6.55, to: -4.7, hinge: 'slide' }, a10: { from: -6.0, hinge: 'aft' }, mig29: { from: -5.15, hinge: 'aft' }, rafale: { from: -5.1, hinge: 'side' }, typhoon: { from: -5.4, hinge: 'aft' }, j20: { hinge: 'aft' }, sr71: { from: -11.75, to: -10.25, hinge: 'aft' } };
+  // k: 0 shut .. 1 open
+  K.openLid = function (ud, k) {
+    const L = ud.lid, h = ud.lidHow; if (!L) return; const y = h.y; L.rotation.set(0, 0, 0); L.position.set(0, 0, 0);
+    if (h.hinge === 'slide') { L.position.set(0, 0.16 * Math.min(1, k * 4), (h.z1 - h.z0) * 0.8 * Math.max(0, k * 1.15 - 0.15)); return; }
+    if (h.hinge === 'side') { const a = -1.0 * k; L.rotation.z = a; L.position.set(h.x - h.x * Math.cos(a) + y * Math.sin(a), y - h.x * Math.sin(a) - y * Math.cos(a), 0); return; }
+    const a = (h.hinge === 'fore' ? -0.62 : 0.72) * k, z = h.hinge === 'fore' ? h.z0 : h.z1; L.rotation.x = a; L.position.set(0, y - y * Math.cos(a) + z * Math.sin(a), z - y * Math.sin(a) - z * Math.cos(a));
+  };
   K.canopy = function (core, hull, rows, frames, mat) {
     const R = rows.map((r) => [r[0], r[1], r[2], r[3] - 0.1, r[3]]), hide = (o) => { o.userData.fpHide = true; core.add(o); return o; }, z0 = rows[0][0], z1 = rows[rows.length - 1][0];
-    const gl = skin(R, K.glass, { half: true, n: 2, seg: K.full ? 44 : 20 }); gl.renderOrder = 2; hide(gl);
-    const HR = hull.userData.loft.rows, RD = dense(R, {}); // the tub: a dark lining over the part of the hull that lies under the glass
+    // the part that opens is a glass of its own, hung in a group that can move: see LID
+    const ud = core.parent.userData, how = K.full && LID[K.id], cutAt = (v, d) => (v == null ? d : v), all = dense(R, { half: true, n: 2 }), a0 = how ? cutAt(how.from, z0) : z0, a1 = how ? cutAt(how.to, z1) : z1, lid = new T.Group();
+    const gopt = { half: true, n: 2, seg: K.full ? 44 : 20, dense: true }, cut = (p, q) => { const L = all.filter((r) => r[0] > p + 0.01 && r[0] < q - 0.01); L.unshift(sec(all, p)); L.push(sec(all, q)); return L; };
+    const gl = skin(all, K.glass, gopt), into = (o, z) => { if (how && z > a0 - 0.001 && z < a1 + 0.001) { o.userData.fpHide = true; lid.add(o); } else hide(o); };
+    if (!how) { gl.renderOrder = 2; hide(gl); } else { core.add(lid); ud.lid = lid; ud.lidHow = Object.assign({ z0: a0, z1: a1 }, how); [[z0, a0], [a0, a1], [a1, z1]].forEach((p) => { if (p[1] - p[0] < 0.02) return; const s = skin(cut(p[0], p[1]), K.glass, gopt); s.renderOrder = 2; into(s, (p[0] + p[1]) / 2); }); }
+    const HR = hull.userData.loft.rows, RD = dense(R, {}); if (how) { const h = ud.lidHow, q = sec(RD, h.hinge === 'side' ? (h.z0 + h.z1) / 2 : h.hinge === 'fore' ? h.z0 : h.z1); h.y = q[4]; h.x = q[1]; } ud.sill = (z) => { const q = sec(RD, z); return [q[1], q[4]]; }; // the tub: a dark lining over the part of the hull that lies under the glass
     { const cab = []; for (let i = 0; i <= 12; i++) { const z = z0 + (z1 - z0) * (0.05 + 0.9 * i / 12), q = sec(RD, z), h = sec(HR, z), sl = q[4]; cab.push([z, q[1] * 0.985, Math.min(Math.max(h[2] + 0.02, sl + 0.02), sl + (q[2] - sl) * 0.9), sl - 0.1, sl - 0.02]); } hide(skin(cab, M.cabin, { half: true, n: 4.5, sub: 1, seg: 30 })); }
     if (!K.full) return gl;
-    const F = mat || M.seal; [[0, 7], [173, 180]].forEach((a) => hide(patch(gl, z0 + 0.02, z1 - 0.02, a[0], a[1], F, { lift: 0.007, nz: 24, na: 3 })));
-    frames.forEach((f) => hide(patch(gl, f - 0.035, f + 0.035, 0, 180, F, { lift: 0.008, nz: 1, na: 24 })));
+    const F = mat || M.seal; [[z0, a0], [a0, a1], [a1, z1]].forEach((p) => { if (p[1] - p[0] > 0.06) [[0, 7], [173, 180]].forEach((a) => into(patch(gl, p[0] + 0.02, p[1] - 0.02, a[0], a[1], F, { lift: 0.007, nz: 24, na: 3 }), (p[0] + p[1]) / 2)); });
+    frames.forEach((f) => { const at0 = how && Math.abs(f - a0) < 0.01, at1 = how && Math.abs(f - a1) < 0.01; if (at0 || at1) { into(patch(gl, f - 0.035, f - 0.002, 0, 180, F, { lift: 0.008, nz: 1, na: 24 }), f - 0.02); into(patch(gl, f + 0.002, f + 0.035, 0, 180, F, { lift: 0.008, nz: 1, na: 24 }), f + 0.02); } else into(patch(gl, f - 0.035, f + 0.035, 0, 180, F, { lift: 0.008, nz: 1, na: 24 }), f); });
     return gl;
   };
 

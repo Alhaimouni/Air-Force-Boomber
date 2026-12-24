@@ -223,7 +223,7 @@
     const s = g.spec = g.forceSpec || G.AIRCRAFT[hIdx]; wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
+    g.model = (g.boarding && g.boarding.model) || G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
     g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
     if (s.rocket) air = false;
     const ct = g.targetCity = g.forceCity || G.CITIES[save.startCity] || G.CITIES[0]; g.forceCity = null;
@@ -915,7 +915,7 @@
   function syncModel(dt) {
     const f = g.flight, m = g.model, ud = m.userData, fx = G.fx;
     const cockpit = g.view === 1 && g.state === 'fly';
-    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit; if (ud.fp) ud.fp.visible = cockpit;
+    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit && !ud.aboard; if (ud.fp) ud.fp.visible = cockpit;
     // drive every moving part from the flight state: gear legs and doors, flaps, slats, control surfaces, brakes, nozzles
     const c = f.ctl || pose;
     pose.gear = f.gear; pose.flaps = f.flaps; pose.brake = f.brake; pose.pitch = f.ctl ? c.pitch : 0; pose.roll = f.ctl ? c.roll : 0; pose.yaw = f.ctl ? c.yaw : 0;
@@ -1201,7 +1201,7 @@
   // on foot: the world goes on, the aircraft stands where it was left, and the camera follows the pilot
   function updateWalk(dt) {
     const w = g.world, fx = G.fx, P = G.Walk.pos; g.time += dt; g.impact = null;
-    G.Walk.update(dt, keys, G.pad); if (keys.Space || G.pad.held.Space) G.Walk.jump();
+    G.Walk.update(dt, keys, G.pad); if (g.state !== 'walk') return; if (keys.Space || G.pad.held.Space) G.Walk.jump();
     g.weather.update(dt, null); updateBombs(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); syncModel(0);
     w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727);
     G.Walk.camera(camera, dt); w.update(dt, camera.position); finishCamera(dt, P); if (G.Walk.inside || G.Car.fp) g.weather.rain.visible = false; fx.update(dt, camera.position);
@@ -1296,7 +1296,7 @@
     g.scene = scene;
     G.Walk.init(g, { msg, fade: () => { const e = $('fade'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); },
       // take a parked aircraft: a flight like any other, but starting where it stood. It is only borrowed: it is not added to the hangar
-      fly: (spec, ap, livery) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
+      fly: (spec, ap, livery, model) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.boarding.model = model; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
     G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
     $('loading').classList.add('hidden');
     toHangar();
