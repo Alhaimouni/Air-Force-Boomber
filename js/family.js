@@ -174,6 +174,7 @@
     constructor(house) {
       this.house = house; this.root = new T.Group(); this.root.position.copy(house.root.position); this.root.rotation.copy(house.root.rotation); house.world.scene.add(this.root); this.t = 0; this.hour = 9; this.wet = false; this.guest = null; this.plane = null; this.talkT = 0; this.meal = -1; this.swingTo = 0; this.lastCam = new V3(); this.asleep = true; this.lights = new Float32Array(9);
       this.h = new Being(this, 'h', 'haimouni', 'Haimouni'); this.y_ = new Being(this, 'y', 'yoshi', 'Yoshi'); this.people = [this.h, this.y_]; const seen = {}; this.people.forEach((b) => b.p.root.traverse((o) => { if (o.material && !seen[o.material.uuid]) { seen[o.material.uuid] = 1; G.homeLit(o.material); } }));
+      { const ball = new T.SphereGeometry(1, 12, 8), ghost = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); this.people.forEach((b) => { b.p.head.traverse((o) => { if (o.isMesh) o.castShadow = false; }); const m = new T.Mesh(ball, ghost); m.castShadow = true; m.scale.set(0.085, 0.13, 0.1); m.position.y = 0.01; b.p.head.add(m); if (b.key === 'y') { const q = new T.Mesh(ball, ghost); q.castShadow = true; q.scale.set(0.095, 0.17, 0.06); q.position.set(0, -0.1, -0.06); b.p.head.add(q); } }); } // the many thousand faces of a head throw their shadow as a plain ball
       this.props = { h: props(), y: props() }; this.people.forEach((b) => { for (const k in this.props[b.key]) b.p.root.add(this.props[b.key][k]); });
       const P = G.Parts, mat = H.indoorMat(), add = (fill, m) => { const p = new P(); fill(p); const q = p.mesh(m || mat); this.root.add(q); return q; }, col = new T.Color();
       // the quilt lies flat by day and over the two of them at night
@@ -217,7 +218,7 @@
       c.beginPath(); if (n < 180) c.ellipse(x, y, 20, 6, (r() - 0.5) * 0.5, 0, 7); else c.arc(x, y, 3 + r() * 5, 0, 7); c.fill(); c.globalAlpha = 1; this.cvT.needsUpdate = true;
     }
     update(dt, cam, dist) {
-      this.t += dt; const K = G.Sky, near = dist < 700, seen = dist < 320; this.root.visible = seen; this.hour = K.hours % 24;
+      this.t += dt; const K = G.Sky, near = dist < 700, k = clamp(this.house.world.lodK || 1, 0.75, 4), seen = dist < 150 * k; this.root.visible = seen; this.hour = K.hours % 24;
       const air = G.game && G.game.weather && G.game.weather.view; this.wet = !!(air && air.rain > 0.08);
       if (!near) { this.asleep = true; return; } if (this.asleep) { this.asleep = false; this.start(); }
       // the player on foot, or passing over in an aircraft

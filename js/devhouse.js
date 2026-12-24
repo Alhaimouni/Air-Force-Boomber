@@ -41,7 +41,7 @@
     }
   }
   G.Parts = Parts; G.heartAt = heart;
-  const BOX = new T.BoxGeometry(1, 1, 1), PANE = new T.PlaneGeometry(1, 1), SPH = new T.SphereGeometry(1, 14, 10), DOT = new T.SphereGeometry(1, 6, 4);
+  const BOX = new T.BoxGeometry(1, 1, 1), PANE = new T.PlaneGeometry(1, 1), SPH = new T.SphereGeometry(1, 14, 10), DOT = new T.SphereGeometry(1, 6, 4), LEAF = new T.SphereGeometry(1, 5, 3);
 
   // ---------- small painted textures
   function canvasTex(w, h, paint, repeat) {
@@ -90,8 +90,8 @@
     const m = new Parts(), W = 0x8a5a3a, D = 0x5c3a24, SOIL = 0x4a3222, CYL = new T.CylinderGeometry(1, 1, 1, 18), cyl = (hex, x, y, z, a, h) => m.at(CYL, hex, x, y, z, a, h, a), things = house.things = [];
     const at = (x, z, a) => { const c = Math.cos(a), s = Math.sin(a); return (hex, px, py, pz, w, h, d, rx) => m.box(hex, x + px * c + pz * s, 0.12 + py, z - px * s + pz * c, w, h, d, rx || 0, a, 0); };
     // soil of the borders and beds, edged with stone or boards
-    BORDERS.forEach((b, i) => { const x = (b[0] + b[1]) / 2, z = (b[2] + b[3]) / 2, w = b[1] - b[0], d = b[3] - b[2]; m.box(SOIL, x, 0.17, z, w, 0.14, d); [[x, b[2], w + 0.1, 0.1], [x, b[3], w + 0.1, 0.1], [b[0], z, 0.1, d], [b[1], z, 0.1, d]].forEach((e) => m.box(0xa89a84, e[0], 0.18, e[1], e[2], 0.2, e[3])); for (let k = 0; k < w * d * 16; k++) m.at(DOT, k % 2 ? 0x4a7a36 : 0x5f9444, b[0] + 0.1 + r() * (w - 0.2), 0.24 + r() * 0.12, b[2] + 0.1 + r() * (d - 0.2), 0.1, 0.09, 0.1); });
-    BEDS.forEach((b) => { m.at(new T.SphereGeometry(1, 6, 4), SOIL, b[0], 0.1, b[1], 0.1, 0.01, 0.1); for (let k = 0; k < 330; k++) { const h = heart(r() * 2 * PI), q = Math.sqrt(r()); m.at(DOT, [0x3f6e30, 0x4f8a3a, 0x5f9444][k % 3], b[0] + h[0] * b[2] * q, 0.15 + r() * 0.08, b[1] - h[1] * b[2] * q, 0.16, 0.09, 0.16); } }); // leaves under the roses
+    BORDERS.forEach((b, i) => { const x = (b[0] + b[1]) / 2, z = (b[2] + b[3]) / 2, w = b[1] - b[0], d = b[3] - b[2]; m.box(SOIL, x, 0.17, z, w, 0.14, d); [[x, b[2], w + 0.1, 0.1], [x, b[3], w + 0.1, 0.1], [b[0], z, 0.1, d], [b[1], z, 0.1, d]].forEach((e) => m.box(0xa89a84, e[0], 0.18, e[1], e[2], 0.2, e[3])); for (let k = 0; k < w * d * 16; k++) m.at(LEAF, k % 2 ? 0x4a7a36 : 0x5f9444, b[0] + 0.1 + r() * (w - 0.2), 0.24 + r() * 0.12, b[2] + 0.1 + r() * (d - 0.2), 0.1, 0.09, 0.1); });
+    BEDS.forEach((b) => { m.at(new T.SphereGeometry(1, 6, 4), SOIL, b[0], 0.1, b[1], 0.1, 0.01, 0.1); for (let k = 0; k < 240; k++) { const h = heart(r() * 2 * PI), q = Math.sqrt(r()); m.at(LEAF, [0x3f6e30, 0x4f8a3a, 0x5f9444][k % 3], b[0] + h[0] * b[2] * q, 0.15 + r() * 0.08, b[1] - h[1] * b[2] * q, 0.19, 0.1, 0.19); } }); // leaves under the roses
     // kitchen garden: three raised beds of vegetables and a trellis
     { const [vx, vz] = PLACES.veg; [0, 1.9, 3.8].forEach((o, j) => { const z = vz - o; m.box(SOIL, vx, 0.32, z, 4, 0.3, 0.9); [[vx, z - 0.48, 4.1, 0.06], [vx, z + 0.48, 4.1, 0.06], [vx - 2.03, z, 0.06, 0.96], [vx + 2.03, z, 0.06, 0.96]].forEach((e) => m.box(W, e[0], 0.32, e[1], e[2], 0.42, e[3])); [-1.4, -0.5, 0.5, 1.4].forEach((x) => things.push([vx + x, z, 0.62]));
         for (let k = 0; k < 9; k++) { const x = vx - 1.75 + k * 0.44; if (j === 0) { for (let q = 0; q < 7; q++) m.at(DOT, q % 2 ? 0x7ab84a : 0x94cc5c, x + Math.cos(q) * 0.09, 0.55 + (q % 3) * 0.03, z + Math.sin(q) * 0.09, 0.09, 0.05, 0.09); } else if (j === 1) { m.box(0x4a7a36, x, 0.9, z, 0.025, 0.9, 0.025); for (let q = 0; q < 6; q++) { m.at(DOT, 0x4f8a3a, x + (q % 2 ? 0.09 : -0.09), 0.62 + q * 0.12, z + Math.sin(q * 2) * 0.09, 0.09, 0.05, 0.08); if (q % 2) m.at(DOT, 0xd8301e, x - 0.09, 0.6 + q * 0.12, z + 0.1, 0.04, 0.04, 0.04); } } else for (let q = 0; q < 5; q++) m.box(0x5fa040, x + (q - 2) * 0.03, 0.62, z + (q % 2) * 0.05, 0.015, 0.34, 0.02, (q - 2) * 0.12, 0, (2 - q) * 0.2); } }); }
@@ -142,7 +142,7 @@
       const nearDrive = (x, z) => DRIVE.some((q) => Math.hypot(x - q[0], z - q[1]) < 5.2), spots = []; { let last = null; for (let t = 0.12; t < PI - 0.5; t += 0.004) { const p = garden(t, 0.9); if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 6) continue; last = p; if (Math.abs(p[0]) < 11.5 && p[1] < 9 && p[1] > -16) continue; [1, -1].forEach((s) => { if (s > 0 && nearDrive(p[0], p[1])) return; spots.push([p[0] * s, p[1], Math.atan2(p[0] * s, p[1]), 1.4]); }); } }
       [1, -1].forEach((s) => { spots.push([s * (gate[0] + 0.5), gz + 0.6, 0, 1.0]); }); spots.push([-1.9, 8.1, 0, 0.6], [1.8, 8.1, 0, 0.6]); // a taller pair at the gate, a small pair at the porch
       const hg = heartGeo(32, 10, 0.5, 0.07, r), hearts = new T.InstancedMesh(hg, leafMat, spots.length), greens = [0x74b84c, 0x86c656, 0x68ac46, 0x94cf5e], o3 = new T.Object3D();
-      const trunks = new T.InstancedMesh(new T.CylinderGeometry(0.09, 0.13, 1, 8), new T.MeshStandardMaterial({ color: 0x6a4a30, roughness: 1 }), spots.length), petal = roseGeo(), PER = 26, blooms = [], bed = [];
+      const trunks = new T.InstancedMesh(new T.CylinderGeometry(0.09, 0.13, 1, 8), new T.MeshStandardMaterial({ color: 0x6a4a30, roughness: 1 }), spots.length), petal = roseGeo(), PER = 18, blooms = [], bed = [];
       spots.forEach((s, i) => {
         const k = s[3], y = 1.55 * k + 0.05; o3.rotation.set(0, s[2], 0); o3.position.set(s[0], y, s[1]); o3.scale.setScalar(k); o3.updateMatrix(); hearts.setMatrixAt(i, o3.matrix); hearts.setColorAt(i, col.set(greens[i % 4]));
         const hx = [0xe8304f, 0xff8fb0, 0xffffff, 0xd81e3c][(i >> 1) % 4]; const M = o3.matrix.clone(), P = hg.attributes.position;
@@ -158,7 +158,7 @@
 
       // the building
       const HM = G.Home; HM.toHouse.value.copy(new T.Matrix4().makeRotationY(DH.ry).setPosition(DH.x, y0, DH.z)).invert(); this.glassMat = HM.glassMat(env); const B = HM.build({ indoor: HM.indoorMat, glass: this.glassMat, tiles: tileTex(r) }), inside = this.inside = new T.Group();
-      B.out.forEach((m) => root.add(m)); B.inside.forEach((m) => inside.add(m)); this.doors = B.doors; B.doors.forEach((d) => root.add(d)); root.add(inside);
+      B.out.forEach((m) => root.add(m)); B.inside.forEach((m) => inside.add(m)); this.furniture = B.inside[0]; this.doors = B.doors; B.doors.forEach((d) => root.add(d)); root.add(inside);
       furnish(fine, r, this);
       { // over the fireplace, and the posters of the game room
         const pic = (w, h, W, H, x, y, z, ry, paint) => { const t = HM.canvasTex(w, h, paint), m = new T.Mesh(new T.PlaneGeometry(W, H), HM.indoorMat(t)), n = m.geometry.attributes.position.count; m.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); m.position.set(x, y, z); m.rotation.y = ry; inside.add(m); };
@@ -199,7 +199,7 @@
     swing(dt, l) { if (l) { this.guest = this._v.copy(l); this.doorA = 1; } else { this.guest = null; this.doorA = 0; } }
     update(dt, cam) {
       if (!cam) return; const dx = cam.x - DH.x, dz = cam.z - DH.z, dy = cam.y - this.y0, d2 = dx * dx + dz * dz + dy * dy, d = Math.sqrt(d2), k = clamp(this.world.lodK || 1, 0.75, 4), U = G.Home.U;
-      this.root.visible = d2 < 9e7 * k * k; this.fine.visible = d2 < 4e6 * k * k; U.uFar.value = G.smoothstep(55 * k, 110 * k, d); this.inside.visible = U.uFar.value < 1; const clear = U.uFar.value >= 1; if (this.glassMat.depthWrite !== clear) this.glassMat.depthWrite = clear;
+      this.root.visible = d2 < 9e7 * k * k; this.fine.visible = d2 < 6.4e5 * k * k; U.uFar.value = G.smoothstep(40 * k, 75 * k, d); this.inside.visible = U.uFar.value < 1; if (this.inside.visible) this.furniture.castShadow = d < 16; // indoors, furniture stands in the sun from the windows const clear = U.uFar.value >= 1; if (this.glassMat.depthWrite !== clear) this.glassMat.depthWrite = clear;
       if (this.family) this.family.update(dt, cam, d);
       { const n = G.Sky.lamps; U.uDayIn.value = 1.3 * clamp(G.Sky.level * 1.15, 0, 1); this.pathLamps.emissiveIntensity = n * 2.2; } // daylight indoors, and the lamps along the path
       // a door opens for whoever comes near it, the player or the family
