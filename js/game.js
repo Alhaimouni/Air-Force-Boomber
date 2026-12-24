@@ -162,7 +162,7 @@
     setTimeout(() => d.classList.add('out'), 3200); setTimeout(() => d.remove(), 4000);
     while ($('msgs').children.length > 6) $('msgs').lastChild.remove();
   }
-  function refreshMoney() { $('money').textContent = G.money(save.money); $('sortie').textContent = g.state === 'fly' || g.state === 'dead' ? 'Sortie ' + G.money(g.sortie || 0) : ''; }
+  function refreshMoney() { $('money').textContent = G.money(save.money); $('sortie').textContent = g.state === 'fly' || g.state === 'dead' || g.state === 'walk' ? 'Sortie ' + G.money(g.sortie || 0) : ''; }
   function earn(n, text) {
     if (!n) return; save.money = Math.max(0, save.money + n); g.sortie = (g.sortie || 0) + n; persist(); refreshMoney();
     msg((n > 0 ? '+' : '−') + G.money(Math.abs(n)) + '  ' + text, n > 0 ? 'cash' : 'bad'); if (n > 0) G.audio.cash();
@@ -211,7 +211,7 @@
   }
   let hShown = '';
   function toHangar() {
-    g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
+    G.Walk.reset(); g.state = 'hangar'; save.weather = 'random'; /* a chosen weather lasts for one flight and its restarts */ G.Story.clear(); g.weather.off_(); G.Sky.indoor(); persist(); if (document.pointerLockElement) document.exitPointerLock();
     ['pause', 'summary', 'help'].forEach((id) => $(id).classList.add('hidden'));
     $('hangar').classList.remove('hidden'); $('flightUI').classList.add('hidden'); g.hctx.clearRect(0, 0, g.W, g.H);
     G.audio.silence(); $('objective').classList.add('hidden'); hShown = ''; showHangarAircraft();
@@ -219,10 +219,11 @@
 
   // ---------- flight setup
   function startFlight(air, quiet) {
+    if (!g.boarding) G.Walk.reset();
     const s = g.spec = g.forceSpec || G.AIRCRAFT[hIdx]; wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = G.buildAircraft(s, { paint: paintOf(s.id) }); scene.add(g.model);
+    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
     g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
     if (s.rocket) air = false;
     const ct = g.targetCity = g.forceCity || G.CITIES[save.startCity] || G.CITIES[0]; g.forceCity = null;
@@ -258,6 +259,7 @@
   const keys = {};
   window.addEventListener('keydown', (e) => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'PageUp', 'PageDown'].indexOf(e.code) >= 0 && !(g.state === 'hangar' && (e.code === 'Tab' || (e.target && e.target.type === 'range')))) e.preventDefault();
+    if (e.code === 'Enter' && (g.state === 'fly' || g.state === 'walk') && $('padSetup').classList.contains('hidden')) e.preventDefault(); // not a click on whatever button had the focus
     if (e.repeat) return;
     if (G.pad.setupOpen()) { if (e.code === 'Escape') $('padClose').click(); return; }
     keys[e.code] = true; press(e.code, e.target);
@@ -274,11 +276,13 @@
     }
     if (g.state === 'cine') { if (code === 'Escape') G.Story.skip(true); else if (code === 'Enter') G.Story.skip(); else if (code === 'KeyM') G.audio.toggleMute(); return; }
     if (code === 'Escape' && !$('quests').classList.contains('hidden')) { $('qClose').click(); return; }
-    if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly') { g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
+    if (code === 'KeyP' || code === 'Escape') { if (g.state === 'fly' || g.state === 'walk') { g.paused = g.state; g.state = 'pause'; $('pause').classList.remove('hidden'); $('pauseNote').classList.add('hidden'); G.audio.silence(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.state === 'pause') resume(); return; }
     if (code === 'KeyM') msg(G.audio.toggleMute() ? 'Sound off' : 'Sound on');
     if (code === 'KeyH') $('help').classList.toggle('hidden');
+    if (g.state === 'walk') { G.Walk.press(code); return; }
     if (g.state !== 'fly') return;
     const f = g.flight;
+    if (code === 'Enter') { G.Walk.leave(); return; }
     if (code === 'KeyG') { if (f.onGround) msg('Gear stays down on the ground'); else if (!g.spec.rocket) { f.gearTarget = f.gearTarget ? 0 : 1; G.audio.clunk(); msg('Gear ' + (f.gearTarget ? 'coming down' : 'retracting') + (f.gearTarget && f.ias * G.KTS > f.vle ? ' — above the ' + f.vle + ' kt gear limit' : ''), f.gearTarget && f.ias * G.KTS > f.vle ? 'bad' : ''); } }
     if (code === 'KeyF' && !g.spec.rocket) { // three flap settings: up -> take-off -> landing
       f.flapsTarget = f.flapsTarget >= 1 ? 0 : f.flapsTarget + 0.5;
@@ -308,7 +312,7 @@
   }
   let padNames = null;
   function pollPad() {
-    G.pad.poll(g.state === 'fly' ? 'fly' : g.state === 'loading' ? 'off' : 'menu', press, padMenu);
+    G.pad.poll(g.state === 'fly' || g.state === 'walk' ? 'fly' : g.state === 'loading' ? 'off' : 'menu', press, padMenu);
     const n = G.pad.connected().join(' + '); if (n === padNames) return;
     if (g.state === 'fly') {
       if (n) msg('Joystick connected: ' + n);
@@ -324,20 +328,20 @@
   hudC.addEventListener('mousedown', (e) => {
     if (g.state === 'hangar') { if (e.button === 0 && wing.down(e)) return; hDrag = true; hGo = null; return; }
     if (e.button === 2) { g.camYaw = 0; g.camPitch = 0; return; }
-    mouseDown = true; if (g.state === 'fly' && !document.pointerLockElement && hudC.requestPointerLock) { try { const p = hudC.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* ignore */ } }
+    mouseDown = true; if ((g.state === 'fly' || g.state === 'walk') && !document.pointerLockElement && hudC.requestPointerLock) { try { const p = hudC.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* ignore */ } }
   });
   window.addEventListener('mouseup', () => { mouseDown = false; hDrag = false; wing.up(); });
   hudC.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('mousemove', (e) => {
     if (g.state === 'hangar') { if (hDrag) { hAng -= e.movementX * 0.006; hPitch = clamp(hPitch + e.movementY * 0.004, -0.1, 1.45); } else wing.move(e); return; }
-    if (g.state !== 'fly' && g.state !== 'dead') return;
+    if (g.state !== 'fly' && g.state !== 'dead' && g.state !== 'walk') return;
     if (document.pointerLockElement === hudC || mouseDown) {
       g.camYaw -= e.movementX * 0.0032; g.camPitch = clamp(g.camPitch - e.movementY * 0.0032, -1.45, 1.45);
       if (g.view === 1) g.camYaw = clamp(g.camYaw, -2.7, 2.7);
     }
   });
   window.addEventListener('wheel', (e) => { if (g.state === 'hangar') { if (!e.target.closest || !e.target.closest('.card, .panel')) hZoom = clamp(hZoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.35, 1.5); return; } g.zoom = clamp((g.zoom || 1) * (e.deltaY > 0 ? 1.12 : 0.89), 0.45, 4); }, { passive: true });
-  function resume() { g.state = 'fly'; $('pause').classList.add('hidden'); }
+  function resume() { g.state = g.paused || 'fly'; g.paused = null; $('pause').classList.add('hidden'); }
 
   $('btnPrev').onclick = () => { hIdx = (hIdx + G.AIRCRAFT.length - 1) % G.AIRCRAFT.length; showHangarAircraft(); };
   $('btnNext').onclick = () => { hIdx = (hIdx + 1) % G.AIRCRAFT.length; showHangarAircraft(); };
@@ -607,7 +611,7 @@
   }
   function updateApTraffic(t, dt) {
     const ap = t.ap, sp = t.spec, f = g.flight, m = t.model, vApp = sp.civil ? 72 : 82;
-    const playerOnRw = g.state === 'fly' && f.onGround && Math.abs(f.pos.x - ap.x) < 70 && Math.abs(f.pos.z - ap.z) < 1950;
+    const on = (p) => Math.abs(p.x - ap.x) < 70 && Math.abs(p.z - ap.z) < 1950, playerOnRw = (g.state === 'fly' && f.onGround && on(f.pos)) || (g.state === 'walk' && (on(G.Walk.pos) || G.Walk.left.some(on)));
     if (t.phase === 'wait') {
       t.wait -= dt; if (t.wait > 0) return;
       const others = g.traffic.filter((o) => o !== t && o.kind === 'ap' && o.ap === ap && o.phase !== 'wait');
@@ -1189,9 +1193,20 @@
     g.vig = (g.vig || 0) + (clamp(gl, 0, 0.92) - (g.vig || 0)) * Math.min(1, dt * 1.5);
     setOp(elVig, g.state === 'fly' ? g.vig : 0);
     const ext = g.view !== 1; if (elObj._ext !== ext) { elObj._ext = ext; elObj.classList.toggle('ext', ext); } // points to the cockpit view, where the markers are
-    if (g.state === 'fly') { G.drawHUD(g); G.Story.hud(g.hctx); panelT -= dt; if (cockpit && panelT <= 0) { panelT = 0.1; G.drawPanel(g); } }
+    if (g.state === 'fly') { G.drawHUD(g); G.Story.hud(g.hctx); if (g.mode === 'free' && f.onGround && f.V < 1 && f.throttle < 0.05 && !G.Walk.why()) G.Walk.prompt(g.hctx, 'Enter', 'Get out and walk'); panelT -= dt; if (cockpit && panelT <= 0) { panelT = 0.1; G.drawPanel(g); } }
     else g.hctx.clearRect(0, 0, g.W, g.H);
     const hudOn = g.state === 'fly'; if (hudC._on !== hudOn) { hudC._on = hudOn; hudC.style.visibility = hudOn ? 'visible' : 'hidden'; } // the symbology goes with the aircraft
+  }
+
+  // on foot: the world goes on, the aircraft stands where it was left, and the camera follows the pilot
+  function updateWalk(dt) {
+    const w = g.world, fx = G.fx, P = G.Walk.pos; g.time += dt; g.impact = null;
+    G.Walk.update(dt, keys, G.pad); if (keys.Space || G.pad.held.Space) G.Walk.jump();
+    g.weather.update(dt, null); updateBombs(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); syncModel(0);
+    w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727);
+    G.Walk.camera(camera, dt); w.update(dt, camera.position); finishCamera(dt, P); if (G.Walk.inside) g.weather.rain.visible = false; fx.update(dt, camera.position);
+    G.audio.update({ rpm: 0, ab: 0, V: 0, mach: 0, cockpit: G.Walk.inside, rain: g.weather.view.rain, rear: 0, active: false, gearMove: false, flapMove: false, buffet: 0, air: 1 }, dt);
+    setOp(elFlash, clamp(fx.flash, 0, 1)); setOp(elVig, 0); G.Walk.hud(g.hctx); if (hudC._on !== true) { hudC._on = true; hudC.style.visibility = 'visible'; }
   }
 
   // a film shot: the world goes on, the player's aircraft stands still, and the camera belongs to the story
@@ -1225,7 +1240,7 @@
     if (g.state === 'hangar' && hz.length < 90 && raw < 0.1) { // the hangar is light enough to run at the screen's refresh rate: learn it
       hz.push(raw); if (hz.length === 90) { const m = hz.slice(20).sort((a, b) => a - b)[35], f = 1 / m; auto.refresh = f > 45 ? [50, 60, 72, 75, 90, 100, 120, 144, 165, 240].reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a)) : 60; }
     }
-    if (!isAuto() || g.state !== 'fly') { auto.n = 0; auto.t = 0; return; }
+    if (!isAuto() || (g.state !== 'fly' && g.state !== 'walk')) { auto.n = 0; auto.t = 0; return; }
     if (raw > 0.4) { auto.n = 0; auto.t = 0; auto.wait = Math.max(auto.wait, 1); return; } // tab switch or a one-off hitch: not the device's steady speed
     if (auto.wait > 0) { auto.wait -= raw; return; }
     auto.n++; auto.t += raw; if (auto.t < 1) return;
@@ -1260,6 +1275,7 @@
       hTgtTo.set(hOff.x, s.gearH * (s.rocket ? 0.9 : 1.05) + hOff.y, hOff.z); hTgt.lerp(hTgtTo, e); hDist += ((Math.max(s.span, s.length) * (s.length > 26 ? 1.24 : 1.1) + 7) * hZoom * hDistK - hDist) * Math.min(1, e * 1.6);
       hangar.look(hTgt, hAng, hPitch, hDist); G.Lights.frame(hModel, save.lights, navT, 0.35, 0.8, 1, renderer.getDrawingBufferSize(_v2).y, hcam.fov); wing.update(dt, keys, G.pad); hangar.render(eff().post ? g.post : null, raw);
     } else if (g.state === 'cine') { updateCine(dt); renderWorld(); }
+    else if (g.state === 'walk') { updateWalk(dt); renderWorld(); }
     else if (g.state === 'fly' || g.state === 'dead') { update(dt); renderWorld(); G.Story.afterRender(); }
     else if (g.state === 'pause') { if (now - pauseR > 250) { pauseR = now; renderWorld(); } } // nothing moves while paused: redraw four times a second, not sixty
   }
@@ -1278,6 +1294,9 @@
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     g.scene = scene;
+    G.Walk.init(g, { msg, fade: () => { const e = $('fade'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); },
+      // take a parked aircraft: a flight like any other, but starting where it stood. It is only borrowed: it is not added to the hangar
+      fly: (spec, ap, livery) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
     G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
     $('loading').classList.add('hidden');
     toHangar();

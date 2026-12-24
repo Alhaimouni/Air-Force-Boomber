@@ -758,6 +758,8 @@
   const BS = 170, BL = 136;
   const COL = { plaza: 0x8f8b80, yard: 0x5a5750 };
   // one mesh per residential block keeps the draw-call count down as the cities grow
+  // the raised blocks between the streets; the world remembers where they are, for people on foot
+  const kerbed = () => { const gb = new GB(), box = gb.box; gb.box = function (x, y, z, w, h, d) { W.addKerb(x, z, w / 2, d / 2, y + h); return box.apply(this, arguments); }; return gb; };
   function resBlock(slabs, x, z) {
     slabs.box(x, 0, z, BL, 0.3, BL, C(ST.lawn));
     if (ST.trees) for (let i = 0; i < 5; i++) W.parkTrees.push([x + R.range(-64, 64), z + R.range(-8, 8) + (R.chance(0.5) ? 0 : R.range(-60, 60)), R.range(0.45, 0.8)]);
@@ -854,7 +856,7 @@
   function buildCityGeneric(world, c) {
     setStyle(c.style); R = G.rng(c.seed);
     const group = new T.Group(); world.addCityGroup(c, group); world.curGroup = group;
-    const slabs = new GB(), n = Math.ceil(c.r / BS), res = reserve(LANDMARKS[c.name] || []);
+    const slabs = kerbed(), n = Math.ceil(c.r / BS), res = reserve(LANDMARKS[c.name] || []);
     baseDisc(group, c);
     for (let gx = -n; gx <= n; gx++) for (let gz = -n; gz <= n; gz++) {
       const x = c.x + gx * BS, z = c.z + gz * BS, dn = G.cityDn(c, x, z);
@@ -898,7 +900,7 @@
     const main = G.CITY, CX = main.x, CZ = main.z, RX = main.rx, RZ = main.rz;
     const group = new T.Group(); world.addCityGroup(main, group); world.curGroup = group;
     baseDisc(group, main);
-    const slabs = new GB();
+    const slabs = kerbed();
     world.parkTrees = [];
     const res = reserve([
       { gx: 0, gz: 0, t: 'empire' }, { gx: 2, gz: -1, t: 'twin' }, { gx: -2, gz: 1, t: 'shard', name: 'Glass Spire' }, { gx: -1, gz: -3, t: 'tvtower' },
