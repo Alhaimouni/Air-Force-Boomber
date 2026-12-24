@@ -143,7 +143,7 @@
   function drawDriver(dt) {
     const p = M.man, seated = sat > 0.98, held = clamp(-turn, -1.1, 1.1); // the hands go so far round with the wheel, then let it slide
     M.grips.forEach((e) => {
-      const s = e.s, q = e.q; q.visible = seated; p.bones[s > 0 ? 'handL' : 'handR'].children.forEach((m) => { m.visible = !seated; }); if (!seated) { p.hand(s, null); p.foot(s, null); return; }
+      const s = e.s, q = e.q; q.visible = seated; p.showHand(s, !seated); if (!seated) { p.hand(s, null); p.foot(s, null); return; }
       const a = held + (s > 0 ? 0.25 : PI - 0.25), c = Math.cos(a), n = Math.sin(a); q.position.set(c * 0.185, n * 0.185, 0); q.quaternion.setFromRotationMatrix(_m.makeBasis(_a.set(-s * c, -s * n, 0), _b.set(-s * n, s * c, 0), _c.set(0, 0, -1)));
       _b.copy(e.wrist).applyQuaternion(q.quaternion).add(q.position).applyAxisAngle(_u.set(1, 0, 0), TILT); p.hand(s, _b.set(_b.x + HUB[0] - SEAT[0], _b.y + HUB[1] - SEAT[1], _b.z + HUB[2] - SEAT[2]));
       p.foot(s, _b.set(s > 0 ? 0.13 : braking ? 0.0 : -0.1, 0.46, 0.6 + (s < 0 ? 0.05 * Math.abs(gas) : 0)));
