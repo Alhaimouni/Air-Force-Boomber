@@ -4,7 +4,7 @@
 //
 //   const p = G.Person('pilot' | 'haimouni' | 'yoshi');  scene.add(p.root);   // feet at y = 0, facing +z, metres
 //   p.update(dt, { v: speed in m/s, turn: rad/s, air: bool, act: name or null, look: [yaw, pitch], talk: bool, smile: 0..1 })   every frame; moving root is up to you
-//   act: 'sit', 'type' (sitting, at a laptop), 'drive', 'garden' (kneeling, hands in the flowers), 'water', 'pick', 'talk', 'wave', 'climb', 'sleep' (lying on the back)
+//   act: 'sit', 'type' (sitting, at a laptop), 'drive', 'garden' (kneeling, hands in the flowers), 'water', 'pick', 'talk', 'wave', 'sleep' (lying on the back)
 //   p.hand(side, v) / p.foot(side, v)   side -1 is x < 0 (their right), 1 is x > 0; v: a point in root's own coordinates to reach for, or null to let go
 //   p.showHand(side, on)   hide a hand where something else draws it;  p.head: the head with its hair, eyes and glasses, to hide in first person
 //   p.bones: hips spine chest neck head, armL foreL handL fingL tipL thumbL thighL shinL footL toeL and the same with R   (L is x > 0)
@@ -148,7 +148,7 @@
   // ---------- things they do: joint angles, y = height of the hips
   const sit = (kn, hy) => ({ y: hy, hips: [-0.12, 0, 0], spine: [0.08, 0, 0], chest: [0.05, 0, 0], thighL: [-1.45, 0.12, 0.05], thighR: [-1.45, -0.12, -0.05], shinL: [kn, 0, 0], shinR: [kn, 0, 0], footL: [0.02, 0, 0], footR: [0.02, 0, 0] });
   const arms = (o, a, f, h) => { ['L', 'R'].forEach((s, i) => { const q = i ? -1 : 1; o['arm' + s] = [a[0], a[1] * q, -q * (A0 - a[2])]; o['fore' + s] = [f[0], f[1] * q, f[2] * q]; o['hand' + s] = [h[0], h[1] * q, h[2] * q]; }); return o; };
-  const HOLDS = { water: 1, pick: 0.5, garden: 0.5, drive: 0.9, climb: 0.7, cook: 0.9, eat: 0.6, sip: 0.8, paint: 0.8, trim: 0.9, wash: 0.5, read: 0.45, sit: 0.15 }; // how far the fingers close
+  const HOLDS = { water: 1, pick: 0.5, garden: 0.5, drive: 0.9, cook: 0.9, eat: 0.6, sip: 0.8, paint: 0.8, trim: 0.9, wash: 0.5, read: 0.45, sit: 0.15 }; // how far the fingers close
   const ACT = G.PERSON_ACTS = {
     sit: (t, at, him) => Object.assign(arms(sit(1.45, 0.52), him ? [-0.3, 0.05, 0.0] : [-0.2, 0.05, 0.02], him ? [-1.0, 0.5, 0] : [-0.95, 0.2, 0], [0.3, -1.2, 0]), { head: [0.02 + 0.04 * Math.sin(t * 0.5), 0.25 * Math.sin(t * 0.21), 0] }),
     type: (t) => { const o = arms(sit(1.45, 0.52), [-0.42, 0.1, 0.1], [-1.05, -0.4, 0], [-0.05, -1.35, 0]); o.spine = [0.18, 0, 0]; o.head = [0.22 + 0.03 * Math.sin(t * 0.7), 0.05 * Math.sin(t * 0.4), 0]; o.handL[0] += 0.09 * Math.sin(t * 13) * Math.max(0, Math.sin(t * 1.7)); o.handR[0] += 0.09 * Math.sin(t * 11 + 1) * Math.max(0, Math.sin(t * 1.3 + 1)); return o; },
@@ -158,7 +158,6 @@
     pick: (t) => { const s = 0.5 - 0.5 * Math.cos(t * 1.5), o = { spine: [0.12 + 0.18 * s, 0, 0], chest: [0.1 * s, 0, 0], head: [0.15, 0, 0] }; arms(o, [-1.0 - 0.3 * s, 0.05, 0.08], [-0.75 + 0.5 * s, -0.3, 0], [0, -0.8, 0]); return o; },
     talk: (t) => { const g = Math.max(0, Math.sin(t * 0.9)), s = Math.sin(t * 2.7); return { armR: [-0.35 - 0.25 * g, 0.1, A0 - 0.16], foreR: [-0.9 - 0.5 * g + 0.15 * s, 0.35, 0], handR: [0.1 * s, -0.7, 0], head: [0.03 * Math.sin(t * 2.1), 0.08 * Math.sin(t * 0.8), 0.04 * Math.sin(t * 1.3)] }; },
     wave: (t) => ({ armR: [-0.35, 0, -1.6], foreR: [-0.5, 0.2, -0.75 + 0.35 * Math.sin(t * 7)], handR: [0, 1.2, 0], head: [-0.04, 0, 0.05] }),
-    climb: () => ({ spine: [0.12, 0, 0], head: [-0.25, 0, 0] }),
     sleep: (t) => ({ y: 0.96, lie: 1, spine: [0.01 * Math.sin(t), 0, 0], armL: [0, 0, -(A0 - 0.2)], armR: [-0.35, 0, A0 - 0.12], foreR: [-1.4, 0.7, 0], head: [0.1, 0.25, 0] })
   };
   G.Person = (look) => new Person(look);
