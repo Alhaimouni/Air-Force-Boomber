@@ -223,7 +223,7 @@
     const s = g.spec = g.forceSpec || G.AIRCRAFT[hIdx]; wing.toggle(false);
     G.audio.init(); G.audio.setAircraft(s);
     if (g.model) scene.remove(g.model);
-    g.model = (g.boarding && g.boarding.model) || G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
+    g.model = G.buildAircraft(s, { paint: g.boarding || paintOf(s.id) }); scene.add(g.model);
     g.flight = s.rocket ? new G.RocketFlight(s) : new G.Flight(s);
     if (s.rocket) air = false;
     const ct = g.targetCity = g.forceCity || G.CITIES[save.startCity] || G.CITIES[0]; g.forceCity = null;
@@ -266,6 +266,7 @@
   });
   // one key press, or the joystick button that stands for it
   function press(code, target) {
+    if (cutTo) return; // the screen is going dark: getting in or out
     if (g.state === 'hangar') {
       if (target && target.type === 'range' && code.startsWith('Arrow')) return; // the arrows move the slider in focus
       if (wing.open && wing.key(code)) return;
@@ -915,7 +916,7 @@
   function syncModel(dt) {
     const f = g.flight, m = g.model, ud = m.userData, fx = G.fx;
     const cockpit = g.view === 1 && g.state === 'fly';
-    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit && !ud.aboard; if (ud.fp) ud.fp.visible = cockpit;
+    if (ud.cockpit) ud.cockpit.visible = cockpit; if (ud.core) ud.core.visible = !cockpit; if (ud.fp) ud.fp.visible = cockpit;
     // drive every moving part from the flight state: gear legs and doors, flaps, slats, control surfaces, brakes, nozzles
     const c = f.ctl || pose;
     pose.gear = f.gear; pose.flaps = f.flaps; pose.brake = f.brake; pose.pitch = f.ctl ? c.pitch : 0; pose.roll = f.ctl ? c.roll : 0; pose.yaw = f.ctl ? c.yaw : 0;
@@ -1201,7 +1202,7 @@
   // on foot: the world goes on, the aircraft stands where it was left, and the camera follows the pilot
   function updateWalk(dt) {
     const w = g.world, fx = G.fx, P = G.Walk.pos; g.time += dt; g.impact = null;
-    G.Walk.update(dt, keys, G.pad); if (g.state !== 'walk') return; if (keys.Space || G.pad.held.Space) G.Walk.jump();
+    G.Walk.update(dt, keys, G.pad); if (keys.Space || G.pad.held.Space) G.Walk.jump();
     g.weather.update(dt, null); updateBombs(dt); updateTraffic(dt); updateNaval(dt); updateBalloons(dt); syncModel(0);
     w.lodK = (g.H || 1080) * renderer.getPixelRatio() / 1080 * 0.5774 / Math.tan(camera.fov * 0.008727);
     G.Walk.camera(camera, dt); w.update(dt, camera.position); finishCamera(dt, P); if (G.Walk.inside || G.Car.fp) g.weather.rain.visible = false; fx.update(dt, camera.position);
@@ -1257,6 +1258,13 @@
       if (auto.ok >= 8 && auto.hold <= 0 && auto.lvl > 0) { auto.from = auto.lvl; setAutoLvl(auto.lvl - 1); }
     } else { auto.low = 0; auto.ok = 0; }
   }
+  // the screen goes black, fn runs while nothing can be seen, and the picture comes back
+  let cutTo = null, dark = 0;
+  function fade(fn) { if (!cutTo) cutTo = fn; }
+  function stepFade(dt) {
+    if (cutTo) { dark += dt / 0.4; if (dark > 1.15) { const fn = cutTo; cutTo = null; dark = 1.15; fn(); } } else dark = Math.max(0, dark - dt / 0.6); // black for a frame or two before the change
+    $('fade').style.opacity = clamp(dark, 0, 1);
+  }
   function frame(now) {
     requestAnimationFrame(frame);
     if (gfx.fpsCap > 0 && now - last < 1000 / gfx.fpsCap - 1.5) return; // frame limiter
@@ -1264,7 +1272,7 @@
     // frame pacing: the display's own timing jitters by a millisecond or two; feeding that straight into the simulation
     // makes motion shimmer, so small variations are smoothed out and only real changes in frame time pass through
     let dt = Math.min(0.05, raw); dtS = Math.abs(dt - dtS) < 0.004 ? dtS + (dt - dtS) * 0.2 : dt; dt = dtS;
-    autoTune(raw); pollPad();
+    autoTune(raw); pollPad(); if (dark > 0 || cutTo) stepFade(dt);
     fpsN++; if (now - fpsT >= 500) { if (gfx.showFps) $('fps').textContent = Math.round(fpsN * 1000 / (now - fpsT)) + ' FPS · ' + renderer.info.render.calls + ' draws · ' + (renderer.info.render.triangles / 1e6).toFixed(2) + 'M tris · ' + renderer.getPixelRatio().toFixed(2) + 'x' + (isAuto() ? ' · auto ' + (auto.lvl + 1) + '/' + LADDER.length : ''); fpsN = 0; fpsT = now; }
     navT += dt; const nt = navT % 1.3; // navigation lights: strobe flashes, beacon pulses
     G.navMats.white.visible = nt < 0.07 || (nt > 0.18 && nt < 0.25); G.navMats.beacon.visible = (navT % 1.0) < 0.5;
@@ -1294,9 +1302,9 @@
     if (g.post && eff().post) renderer.setRenderTarget(g.post.rt); // shaders differ between the HDR frame and the screen
     renderer.compile(scene, camera); renderer.setRenderTarget(null); // build every shader now, so none is compiled mid-flight (that is what causes first-look stutter)
     g.scene = scene;
-    G.Walk.init(g, { msg, fade: () => { const e = $('fade'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); },
+    G.Walk.init(g, { msg, fade,
       // take a parked aircraft: a flight like any other, but starting where it stood. It is only borrowed: it is not added to the hangar
-      fly: (spec, ap, livery, model) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.boarding.model = model; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
+      fly: (spec, ap, livery) => { g.boarding = spec.id === 'a320' ? { livery } : {}; g.forceSpec = spec; g.forceAp = ap; startFlight(false, true); g.forceSpec = null; g.boarding = null; $('help').classList.add('hidden'); } });
     G.Story.init(g, { msg, earn, startFlight, setWeather, setObjective, endRound, launchMissile, diffFor, ensureSites, modeUI, owned: (id) => save.owned.indexOf(id) >= 0, own: (id) => { save.owned.push(id); persist(); } });
     $('loading').classList.add('hidden');
     toHangar();

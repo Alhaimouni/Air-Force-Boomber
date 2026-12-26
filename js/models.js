@@ -266,7 +266,7 @@
     (ud.legs || []).forEach((l) => { l.wheels.forEach((w) => F(w, [])); F(l.low, l.wheels); F(l.steer, [l.low]); }); (ud.stores || []).forEach((b) => F(b, [])); (ud.nozzles || []).forEach((n) => F(n, []));
     if (P) { const mv = [P.stick, P.thr, P.gearH, P.flapL, P.brkL].concat(P.levers || [], (P.arms || []).map((a) => a.up), (P.arms || []).map((a) => a.fore)).filter(Boolean); if (P.wheel) { F(P.turn, []); F(P.wheel, [P.turn]); } mv.forEach((o) => F(o, [P.wheel])); F(ud.cockpit, mv); }
     if (ud.swing) ud.surf.filter((q) => q.kind === 'sweep').forEach((q) => F(q.pivot, ud.surf.filter((s) => s.inSwing).map((s) => s.pivot)));
-    if (ud.fp) F(ud.fp, []); if (ud.core) { [ud.lid, ud.driver].forEach((o) => { if (o) F(o, []); }); F(ud.core, [ud.lid, ud.driver]); }
+    if (ud.fp) F(ud.fp, []); if (ud.core) { if (ud.driver) F(ud.driver, []); F(ud.core, [ud.driver]); }
     F(m, [ud.core, ud.gear, ud.cockpit, ud.fp].concat(ud.flames || [], ud.nozzles || [], ud.stores || [], (ud.surf || []).map((q) => q.pivot)));
   }
   G.buildAircraft = function (spec, opt) {
@@ -276,7 +276,6 @@
     K.glass = glassMat(pt.glass && pt.glass !== 'def' && G.GLASSES.some((q) => q[0] === pt.glass) ? pt.glass : defGlass(spec));
     if (spec.id === 'a320' && pt.livery != null && opt.livery == null) opt = Object.assign({}, opt, { livery: pt.livery });
     K.id = spec.id; K.wicks = STEALTH.indexOf(spec.id) >= 0 || spec.id === 'sr71' || spec.rocket ? 0 : clamp(spec.span / 11, 1, 3); const info = builders[spec.id](spec, opt), m = info.m, nav = Object.values(G.navMats), ud = m.userData;
-    { const h = ud.core && ud.core.children.find((o) => o.userData.loft); if (h) ud.hull = h.userData.loft.rows; }
     if (info.gear) K.gear(m, spec, info.gear); if (ud.gear) m.remove(ud.gear);
     if (ud.tipAft) ud.tips = [1, -1].map((sd) => [ud.tipAft.x * sd, ud.tipAft.y, ud.tipAft.z]); else ud.tips = [];
     decorate(m, spec, opt, info);
